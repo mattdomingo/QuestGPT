@@ -15,10 +15,10 @@
 
 ## Git
 - Commit: Past tense, e.g., "Added user login endpoint"
+- If applicable: include the issue that it closes
 
 ## Documentation
 - All public methods need a leading comment block containing a general description of what it does, the arguments it takes, and what it returns
 - All files need a header containing a description of what it is for
-
 
 
