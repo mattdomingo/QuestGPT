@@ -14,7 +14,7 @@
 - Constants: UPPER_CASE
 
 ## Git
-- Commit: Past tense, e.g., "Added user login endpoint"
+- Commit: Imperative, e.g., "Add user login endpoint"
 - If applicable: include the issue that it closes
 
 ## Documentation
