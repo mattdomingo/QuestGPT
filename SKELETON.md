@@ -1,41 +1,52 @@
-# Walking Skeleton — Plan (QuestGPT)
+# Walking Skeleton Plan — QuestGPT
 
-> **What this is:** A simple, concrete plan for our **end-to-end Walking Skeleton**.  
-> **Where to find stack/setup commands:** See `README.md` (we’ll keep all tech-stack details and run commands there).  
-> This file focuses on **what** we’ll build for the skeleton and **how** we’ll prove the full loop works.
-
----
-
-## Goal (one tiny feature, full loop)
-We will implement the **smallest possible, working slice** of the game:
-
-**Front end → Back end (API) → Database → Back to Front end**
-
-**User story:**  
-“As a player, I can type a simple command (e.g., `look`, `attack`, `shop`) and get a text reply. That command and reply are saved to the database so the turn count increases each time.”
-
-If that works, the skeleton is *done*. It doesn’t need real game logic yet.
+> **What this is:** A minimal, end-to-end plan to prove we can wire up **frontend → backend → database → backend → frontend**.
+>
+> **Where the tech stack lives:** Full technology choices and how to run each piece are documented in **`README.md`**. This file focuses on the *plan* and acceptance criteria for the Walking Skeleton.
 
 ---
 
-## Small, fixed rules (temporary)
-For the skeleton (just to prove the pipeline), the backend replies with canned text:
-- Input contains **“look”** → `You are in a small clearing. A path leads north.`
-- Input contains **“attack”** → `You swing at a training dummy. It wobbles.`
-- Input contains **“shop”** → `The shopkeeper waves: 'Potions are 5 coins.'`
-- Otherwise → `I don’t understand that yet.`
+## 1) Goal (What we must demonstrate)
 
-Later we’ll replace these with real combat/shop systems (or AI text).
+- A user types a command in the **frontend** (e.g., “look”, “attack goblin”).
+- The command is sent to the **backend**.
+- The backend **persists** the interaction in the **database**.
+- The backend returns a **reply** (simple canned logic is fine).
+- The **frontend** renders the reply and keeps the ongoing transcript.
+- This loop repeats, proving integration across all three layers.
+
+This skeleton is **not** an MVP; it’s a minimal vertical slice that proves integrations and deploy/run basics.
 
 ---
 
-## API (contract)
-**Endpoint:** `POST /api/command`
+## 2) Scope (What’s in / out)
 
-**Request**
-```json
-{
-  "sessionId": "abc123",   // optional: if missing, backend generates one
-  "input": "look"
-}
+**In:**
+- One page UI: input box, send button, transcript panel, reset-session button.
+- One backend endpoint to handle commands.
+- A tiny schema (sessions + moves) and real DB insert/select.
+- Simple canned game logic (no AI required for the skeleton).
+- Basic error handling and CORS.
+
+**Out (for now):**
+- Full combat systems, inventory, AI/LLM, real auth, complex state machines.
+- Pretty UI/animations.
+- Complex migrations or production hardening.
+
+---
+
+## 3) End-to-End Flow (Happy path)
+
+```mermaid
+sequenceDiagram
+    participant FE as Frontend (Browser)
+    participant BE as Backend (Service)
+    participant DB as Database
+
+    FE->>BE: POST /api/command {sessionId?, input}
+    BE->>DB: upsert/select session
+    BE->>DB: INSERT moves (sessionId, turnNumber, input, reply)
+    DB-->>BE: OK + move row
+    BE-->>FE: 200 {sessionId, reply, turnNumber, timestamp}
+    FE->>FE: Render reply & persist sessionId (localStorage)
 
