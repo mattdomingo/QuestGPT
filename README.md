@@ -6,11 +6,11 @@ Also, be sure to check out the Wiki for information on how to maintain your team
 
 ## TeamName
 
-<!--The name of your team.-->
+QuestGPT
 
 ### Project Abstract
 
-<!--A one paragraph summary of what the software will do.-->
+Infinite survival game consisting of players, enemies, npcs and shop to progress levels. Game only ends when player is defeated by enemy.
 
 This is an example paragraph written in markdown. You can use *italics*, **bold**, and other formatting options. You can also <u>use inline html</u> to format your text. The example sections included in this document are not necessarily all the sections you will want, and it is possible that you won't use all the one's provided. It is your responsibility to create a document that adequately conveys all the information about your project specifications and requirements.
 
@@ -35,11 +35,11 @@ Here are some sample technology stacks that you can use for inspiration:
 ```mermaid
 flowchart RL
 subgraph Front End
-	A(Javascript: React)
+	A(Typescript: React)
 end
 	
 subgraph Back End
-	B(Python: Django with \nDjango Rest Framework)
+	B(Java - Springboot)
 end
 	
 subgraph Database
@@ -47,152 +47,106 @@ subgraph Database
 end
 
 A <-->|"REST API"| B
-B <-->|Django ORM| C
+B <-->|Springboot| C
 ```
-
-```mermaid
-flowchart RL
-subgraph Front End
-	A(Javascript: Vue)
-end
-	
-subgraph Back End
-	B(Python: Flask)
-end
-	
-subgraph Database
-	C[(MySQL)]
-end
-
-A <-->|"REST API"| B
-B <-->|SQLAlchemy| C
-```
-
-```mermaid
-flowchart RL
-subgraph Front End
-	A(Javascript: Vue)
-end
-	
-subgraph Back End
-	B(Javascript: Express)
-end
-	
-subgraph Database
-	C[(MySQL)]
-end
-
-A <-->|"REST API"| B
-B <--> C
-```
-
-```mermaid
-flowchart RL
-subgraph Front End
-	A(Static JS, CSS, HTML)
-end
-	
-subgraph Back End
-	B(Java: SpringBoot)
-end
-	
-subgraph Database
-	C[(MySQL)]
-end
-
-A <-->|HTTP| B
-B <--> C
-```
-
-```mermaid
-flowchart RL
-subgraph Front End
-	A(Mobile App)
-end
-	
-subgraph Back End
-	B(Python: Django)
-end
-	
-subgraph Database
-	C[(MySQL)]
-end
-
-A <-->|REST API| B
-B <-->|Django ORM| C
-```
-
-
 
 #### Database
 
 ```mermaid
 ---
-title: Sample Database ERD for an Order System
+title: Database for QuestGPT
 ---
 erDiagram
-    Customer ||--o{ Order : "placed by"
-    Order ||--o{ OrderItem : "contains"
-    Product ||--o{ OrderItem : "included in"
+    Player ||--o{ Item : "owns"
+    NPC ||--o{ Item : "drops"
+    Item ||--|| ItemStats : "has"
 
-    Customer {
-        int customer_id PK
+    Player {
+        int player_id PK
         string name
-        string email
-        string phone
+        int hp
+        int coins
+        int stage
     }
 
-    Order {
-        int order_id PK
-        int customer_id FK
-        string order_date
-        string status
+    NPC {
+        int npc_id PK
     }
 
-    Product {
-        int product_id PK
+    Item {
+        int item_id PK
+        int player_id FK
+        int npc_id FK
         string name
-        string description
-        decimal price
     }
 
-    OrderItem {
-        int order_item_id PK
-        int order_id FK
-        int product_id FK
-        int quantity
+    ItemStats {
+        int istats_id PK
+        int item_id FK
+        int damage
+        int defense        
+        int cost
+    }
+
+    Enemy {
+        int enemy_id PK
+        string name
+        int coins
+        int damage
+        int hp
     }
 ```
+
+
 
 #### Class Diagram
 
 ```mermaid
 ---
-title: Sample Class Diagram for Animal Program
+title: Class Diagram for QuestGPT (Fixed)
 ---
 classDiagram
-    class Animal {
-        - String name
-        + Animal(String name)
-        + void setName(String name)
-        + String getName()
-        + void makeSound()
+    class Player {
+        - int player_id
+        - string name
+        - int hp
+        - int coins
+        - int stage
+        + getItems()
     }
-    class Dog {
-        + Dog(String name)
-        + void makeSound()
+
+    class NPC {
+        - int npc_id
     }
-    class Cat {
-        + Cat(String name)
-        + void makeSound()
+
+    class Item {
+        - int item_id
+        - int player_id
+        - int npc_id
+        - string name
+        + getStats()
     }
-    class Bird {
-        + Bird(String name)
-        + void makeSound()
+
+    class ItemStats {
+        - int istats_id
+        - int item_id
+        - int damage
+        - int defense
+        - int cost
     }
-    Animal <|-- Dog
-    Animal <|-- Cat
-    Animal <|-- Bird
+
+    class Enemy {
+        - int enemy_id
+        - string name
+        - int coins
+        - int damage
+        - int hp
+    }
+
+    %% Relationships
+    Player "1" --> "many" Item : owns
+    NPC "1" --> "many" Item : drops
+    Item "1" --> "1" ItemStats : has
 ```
 
 #### Flowchart
@@ -221,13 +175,14 @@ graph TD;
 title: Sample State Diagram For Coffee Application
 ---
 stateDiagram
-    [*] --> Ready
-    Ready --> Brewing : Start Brewing
-    Brewing --> Ready : Brew Complete
-    Brewing --> WaterLowError : Water Low
-    WaterLowError --> Ready : Refill Water
-    Brewing --> BeansLowError : Beans Low
-    BeansLowError --> Ready : Refill Beans
+    [*] --> Start Game
+    Start --> Guide : Explain game
+    Guide --> TutorialEnemy : Fight enemy
+    TutorialEnemy --> Shop : Explore shop
+    Shop --> ProgressStory : Progress Story
+    ProgressStory --> Enemy : Fight enemy
+    Enemy --> End Game : Game over
+
 ```
 
 #### Sequence Diagram
@@ -236,20 +191,20 @@ stateDiagram
 sequenceDiagram
 
 participant ReactFrontend
-participant DjangoBackend
+participant JavaBackend
 participant MySQLDatabase
 
-ReactFrontend ->> DjangoBackend: HTTP Request (e.g., GET /api/data)
-activate DjangoBackend
+ReactFrontend ->> JavaBackend: HTTP Request (e.g., GET /api/data)
+activate JavaBackend
 
-DjangoBackend ->> MySQLDatabase: Query (e.g., SELECT * FROM data_table)
+JavaBackend ->> MySQLDatabase: Query (e.g., SELECT * FROM data_table)
 activate MySQLDatabase
 
-MySQLDatabase -->> DjangoBackend: Result Set
+MySQLDatabase -->> JavaBackend: Result Set
 deactivate MySQLDatabase
 
-DjangoBackend -->> ReactFrontend: JSON Response
-deactivate DjangoBackend
+JavaBackend -->> ReactFrontend: JSON Response
+deactivate JavaBackend
 ```
 
 ### Standards & Conventions
