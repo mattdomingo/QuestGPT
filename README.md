@@ -39,7 +39,7 @@ subgraph Front End
 end
 	
 subgraph Back End
-	B(Java - Springboot: Orchestration \n Python: Game Logic)
+	B(Java - Springboot)
 end
 	
 subgraph Database
