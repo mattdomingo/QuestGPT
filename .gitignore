@@ -1,2 +1,71 @@
+### Java / Spring Boot Related Directories ###
+/target/
+/build/
+/out/
+
+# IDE specific files
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
+
+# Logs
+*.log
+logs/
+*.tmp
+
+# OS files
 .DS_Store
+Thumbs.db
+
+### Node / React / React Native ###
+/node_modules/
+/npm-debug.log*
+/yarn-error.log
+/.pnp
+.pnp.js
+.expo/
+web-build/
+/dist/
+/coverage/
+/.tern-port
+
+### Environment / Config ###
+.env
+.env.local
+.env.*.local
+*.properties
+application-*.yml
+application-*.yaml
+
+### Database ###
+*.sql
+*.sql.gz
+*.db
+*.sqlite
+mysql_data/
+
+### Docker ###
+# Local-only files
+docker-compose.override.yml
+*.pid
+
+# Docker volumes
+volumes/
+data/
+tmp/
+
+# Docker build cache
+**/.dockerignore
+**/Dockerfile*
+.docker/
+.docker-compose/
+
+### Misc ###
+*.swp
+*.swo
 *.zip
