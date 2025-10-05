@@ -2,16 +2,26 @@
 /target/
 /build/
 /out/
+backend/.gradle/
+backend/build/
+
+# Spring Boot config
+backend/src/main/resources/application-*.properties
+!backend/src/main/resources/application.properties
 
 # IDE specific files
 *.iml
 *.ipr
 *.iws
-.idea/
+**/.idea/
 .vscode/
 .classpath
 .project
 .settings/
+nbproject/
+.fleet/
+.direnv/
+.envrc
 
 # Logs
 *.log
@@ -19,7 +29,7 @@ logs/
 *.tmp
 
 # OS files
-.DS_Store
+**/.DS_Store
 Thumbs.db
 
 ### Node / React / React Native ###
@@ -38,7 +48,6 @@ web-build/
 .env
 .env.local
 .env.*.local
-*.properties
 application-*.yml
 application-*.yaml
 
@@ -60,8 +69,6 @@ data/
 tmp/
 
 # Docker build cache
-**/.dockerignore
-**/Dockerfile*
 .docker/
 .docker-compose/
 
