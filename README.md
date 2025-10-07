@@ -22,6 +22,8 @@ Please view this file's source to see `<!--comments-->` with guidance on how you
 
 ### Specification
 
+Java 21
+
 <!--A detailed specification of the system. UML, or other diagrams, such as finite automata, or other appropriate specification formalisms, are encouraged over natural language.-->
 
 <!--Include sections, for example, illustrating the database architecture (with, for example, an ERD).-->
