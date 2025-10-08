@@ -1,12 +1,4 @@
-# Specification Document
-
-Please fill out this document to reflect your team's project. This is a living document and will need to be updated regularly. You may also remove any section to its own document (e.g. a separate standards and conventions document), however you must keep the header and provide a link to that other document under the header.
-
-Also, be sure to check out the Wiki for information on how to maintain your team's requirements.
-
-## TeamName
-
-QuestGPT
+**QuestGPT**
 
 ### Project Abstract
 
@@ -23,6 +15,32 @@ Please view this file's source to see `<!--comments-->` with guidance on how you
 ### Specification
 
 Java 21
+
+**Build Tool:** Gradle 8.14.3
+- Build commands: `./gradlew build`, `./gradlew bootRun`
+- Dependencies managed in `backend/build.gradle`
+
+**IDE Configuration:**
+- Eclipse plugin enabled for VS Code compatibility
+- Generates `.classpath` and `.project` files to help VS Code's Java extension recognize Spring Boot dependencies
+- Both Gradle and Eclipse output to `backend/build/` directory
+- Note: If adding new dependencies to `build.gradle`, run `./gradlew eclipse` to regenerate IDE configuration files
+
+**Compile Only:**
+- cd backend
+- ./gradlew compileJava
+
+**Full build:**
+- cd backend
+- ./gradlew build
+
+**Clean and rebuild**
+- cd backend
+- ./gradlew clean build
+
+**RUN**
+- cd backend
+- ./gradlew bootRun
 
 <!--A detailed specification of the system. UML, or other diagrams, such as finite automata, or other appropriate specification formalisms, are encouraged over natural language.-->
 

@@ -1,5 +1,6 @@
 plugins {
 	id 'java'
+	id 'eclipse'
 	id 'org.springframework.boot' version '3.5.6'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -7,6 +8,26 @@ plugins {
 group = 'com.questgpt'
 version = '0.0.1-SNAPSHOT'
 description = 'Backend for QuestGPT application'
+
+// Eclipse plugin configuration (helps vscode's java extension recognize spring boot dependencies)
+eclipse {
+	classpath {
+		defaultOutputDir = file('build/classes/java/main')
+		file {
+			whenMerged { classpath ->
+				classpath.entries.each { entry ->
+					if (entry.kind == 'src' && entry.hasProperty('output')) {
+						if (entry.path.contains('main')) {
+							entry.output = 'build/classes/java/main'
+						} else if (entry.path.contains('test')) {
+							entry.output = 'build/classes/java/test'
+						}
+					}
+				}
+			}
+		}
+	}
+}
 
 java {
 	toolchain {

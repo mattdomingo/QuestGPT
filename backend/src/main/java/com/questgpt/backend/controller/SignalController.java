@@ -31,7 +31,7 @@ public class SignalController {
     public ResponseEntity<SignalResponse> handleSignal(@RequestBody SignalRequest request) {
         // Create response message
         String confirmationMessage = "Signal received successfully";
-        if (request.getMessage() != null && !request.getMessage().isEmpty()) {
+        if (request != null && request.getMessage() != null && !request.getMessage().isEmpty()) {
             confirmationMessage += ": " + request.getMessage();
         }
 
