@@ -1,0 +1,21 @@
+version: "3.9"
+
+services:
+  db:
+    image: mysql/mysql-server:8.0
+    container_name: questgpt-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "1234"    # dev-only!
+      MYSQL_DATABASE: "questgpt"
+      MYSQL_ROOT_HOST: "%"
+    command: ["mysqld","--default-authentication-plugin=mysql_native_password"]
+    ports:
+      - "53336:3306"                 # host:container
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  dbdata:
+
