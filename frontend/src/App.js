@@ -18,7 +18,7 @@ function App() {
 
       const data = await response.json();
       setResponse(data);
-    } catch (error) {
+    } catch (error) { //TODO: catch undefined error when backend is not running or responding
       console.error("Error:", error);
       setResponse("Error connecting to backend");
     }
