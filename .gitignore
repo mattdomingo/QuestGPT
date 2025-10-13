@@ -4,6 +4,7 @@
 /out/
 backend/.gradle/
 backend/build/
+**/bin/
 
 # Spring Boot config
 backend/src/main/resources/application-*.properties

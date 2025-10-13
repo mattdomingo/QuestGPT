@@ -36,7 +36,7 @@ function App() {
           style={{ marginBottom: "10px", padding: "8px" }}
         />
         <button onClick={handleClick}>Send Request</button>
-        <p>{message || "Click the button to send message!"}</p>
+        <p>{response ? `${response.message} (Status: ${response.status})` : "Click the button to send message!"}</p>
       </header>
     </div>
   );
