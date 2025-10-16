@@ -42,6 +42,12 @@ Java 21
 - cd backend
 - ./gradlew bootRun
 
+**Database configuration**
+- docker compose up -d (only when file is named "docker-compose.yml")
+- docker ps (verify container is running)
+- docker compose exec db mysql -u root -p1234 (run mysql cli on current container as root user)
+- docker compose down (stop the container)
+
 <!--A detailed specification of the system. UML, or other diagrams, such as finite automata, or other appropriate specification formalisms, are encouraged over natural language.-->
 
 <!--Include sections, for example, illustrating the database architecture (with, for example, an ERD).-->
