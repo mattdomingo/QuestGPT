@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
   db:
     image: mysql/mysql-server:8.0
@@ -15,7 +13,7 @@ services:
       # For local dev to avoid conflicts, use: "53336:3306"
     volumes:
       - dbdata:/var/lib/mysql
-      - ./database/init:/docker-entrypoint-initdb.d:ro
+      - /afs/cs.wisc.edu/u/d/o/domingo/private/Project_01/database/init:/docker-entrypoint-initdb.d:ro
 
 volumes:
   dbdata:
