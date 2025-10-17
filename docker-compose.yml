@@ -11,7 +11,8 @@ services:
       MYSQL_ROOT_HOST: "%"
     command: ["mysqld","--default-authentication-plugin=mysql_native_password"]
     ports:
-      - "53336:3306"                 # host:container
+      - "3306:3306"                  # host:container (for VM deployment)
+      # For local dev to avoid conflicts, use: "53336:3306"
     volumes:
       - dbdata:/var/lib/mysql
       - ./database/init:/docker-entrypoint-initdb.d:ro
