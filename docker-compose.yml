@@ -13,7 +13,8 @@ services:
       # For local dev to avoid conflicts, use: "53336:3306"
     volumes:
       - dbdata:/var/lib/mysql
-      - /afs/cs.wisc.edu/u/d/o/domingo/private/Project_01/database/init:/docker-entrypoint-initdb.d:ro
+      # Note: AFS volume mounts don't work with Docker on this VM
+      # Initialize the database manually after container starts (see VM_SETUP.md)
 
 volumes:
   dbdata:

@@ -67,7 +67,43 @@ docker compose ps
 docker compose logs db
 ```
 
-### 5. Verify Database Connection
+### 5. Initialize the Database Schema
+
+**Note**: Due to AFS permissions, the init scripts can't be auto-mounted. Initialize manually:
+
+**Option 1: Use the provided script (easiest)**
+```bash
+./init-database.sh
+```
+
+**Option 2: Manual initialization**
+```bash
+# Wait for MySQL to fully start (about 30 seconds)
+sleep 30
+
+# Initialize the database schema
+docker exec -i questgpt-mysql mysql -u root -p1234 << 'EOF'
+CREATE DATABASE IF NOT EXISTS questgpt;
+USE questgpt;
+
+CREATE TABLE IF NOT EXISTS signals (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  message VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO signals (message) VALUES ('first seed'), ('second seed');
+EOF
+```
+
+You should see output like:
+```
+mysql: [Warning] Using a password on the command line interface can be insecure.
+```
+
+This is normal and expected.
+
+### 7. Verify Database Connection
 
 Test the database connection:
 ```bash
