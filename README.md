@@ -42,74 +42,11 @@ Java 21
 - cd backend
 - ./gradlew bootRun
 
-### Database Setup
-
-The application uses MySQL 8.0 as the database. We support two deployment configurations using Spring profiles:
-
-#### Development Profile (Local Docker)
-For local development with Docker:
-
-1. Start the MySQL container:
-   ```bash
-   docker compose up -d
-   ```
-
-2. Run the backend with the `dev` profile:
-   ```bash
-   cd backend
-   SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
-   ```
-
-The `dev` profile connects to `localhost:53336` (Docker port mapping).
-
-#### VM Profile (Production)
-For connecting to the database hosted on a school VM:
-
-1. Set up the database on the VM (see [VM Setup Guide](backend/VM_SETUP.md))
-
-2. Create an SSH tunnel to the VM:
-   ```bash
-   ssh -L 127.0.0.1:3306:127.0.0.1:3306 <YOUR_NETID>@<VM_HOSTNAME>
-   ```
-
-3. Configure environment variables (create `backend/.env`):
-   ```bash
-   DB_HOST=localhost
-   DB_PORT=3306
-   DB_NAME=questgpt
-   DB_USER=root
-   DB_PASS=your_password
-   ```
-
-4. Load environment variables and run with `vm` profile:
-   ```bash
-   export $(cat backend/.env | xargs)
-   cd backend
-   SPRING_PROFILES_ACTIVE=vm ./gradlew bootRun
-   ```
-
-**For detailed VM setup instructions, see [backend/VM_SETUP.md](backend/VM_SETUP.md)**
-
-#### API Endpoints
-
-The backend provides the following REST API endpoints for signal management:
-
-- `POST /api/signal` - Create a new signal
-- `GET /api/signals` - Retrieve all signals
-- `GET /api/signal/{id}` - Retrieve specific signal by ID
-- `PUT /api/signal/{id}` - Update an existing signal
-- `DELETE /api/signal/{id}` - Delete a signal
-
-Example usage:
-```bash
-# Create a signal
-curl -X POST http://localhost:8080/api/signal \
-  -H "Content-Type: application/json" \
-  -d '{"message":"Hello World"}'
-
-# Get all signals
-curl http://localhost:8080/api/signals
-```
+**Database configuration**
+- docker compose up -d (only when file is named "docker-compose.yml")
+- docker ps (verify container is running)
+- docker compose exec db mysql -u root -p1234 (run mysql cli on current container as root user)
+- docker compose down (stop the container)
 
 <!--A detailed specification of the system. UML, or other diagrams, such as finite automata, or other appropriate specification formalisms, are encouraged over natural language.-->
 
