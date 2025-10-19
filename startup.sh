@@ -124,7 +124,7 @@ cleanup_previous_runs() {
 }
 
 # Set up signal handlers for cleanup
-trap cleanup SIGINT SIGTERM EXIT
+trap cleanup SIGINT SIGTERM EXIT #trap cleanup function for SIGINT, SIGTERM, and EXIT signals
 
 # Function to check if port is in use
 check_port() {
@@ -247,7 +247,7 @@ start_backend() {
         SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun > ../backend.log 2>&1 &
     fi
     
-    BACKEND_PID=$!
+    BACKEND_PID=$! #store process ID of backend in BACKEND_PID
     cd ..
     
     # Wait for backend to be ready

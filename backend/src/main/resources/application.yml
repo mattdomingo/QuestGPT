@@ -5,15 +5,17 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
-      ddl-auto: update
-    show-sql: true
-    properties:
+      ddl-auto: update #automatically update the database schema based on the entity classes, doesnt drop or recreate the table
+      # if you want to drop and recreate the table, you can set it to create-drop
+      # in production use migrations
+    show-sql: true #show the SQL queries in the console (backend.log when using script)
+    properties: 
       hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-        format_sql: true
+        dialect: org.hibernate.dialect.MySQLDialect #MySQL dialect for Hibernate
+        format_sql: true 
 
 server:
-  port: 8080
+  port: 8080 #backend port
 
 ---
 spring:

@@ -33,3 +33,26 @@ public interface SignalRepository extends JpaRepository<Signal, Integer> {
     // Custom query methods can be added here if needed
 }
 
+// Hibernate converts each row to a Signal Object
+/*List<Signal> signals = [
+    Signal {
+        id: 1,
+        message: "first seed",
+        createdAt: LocalDateTime.of(2024, 10, 19, 10, 30, 0)
+    },
+    Signal {
+        id: 2,
+        message: "second seed",
+        createdAt: LocalDateTime.of(2024, 10, 19, 10, 31, 0)
+    },
+    Signal {
+        id: 3,
+        message: "Hello World",
+        createdAt: LocalDateTime.of(2024, 10, 19, 14, 25, 15)
+    }
+
+CREATE TABLE signals (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  message VARCHAR(255)
+);
+]*/

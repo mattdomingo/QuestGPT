@@ -80,8 +80,8 @@ public class SignalController {
     @GetMapping("/signals")
     public ResponseEntity<List<Signal>> getAllSignals() {
         try {
-            List<Signal> signals = signalService.getAllSignals();
-            return ResponseEntity.ok(signals);
+            List<Signal> signals = signalService.getAllSignals(); //call service
+            return ResponseEntity.ok(signals); //return 200 ok and list of signals in JSON format
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }

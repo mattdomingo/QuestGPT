@@ -36,7 +36,7 @@ public class SignalService {
 
     @Autowired
     public SignalService(SignalRepository signalRepository) {
-        this.signalRepository = signalRepository;
+        this.signalRepository = signalRepository; //inject repository
     }
 
     /**
@@ -54,13 +54,13 @@ public class SignalService {
      * @return List of all signals
      */
     public List<Signal> getAllSignals() {
-        return signalRepository.findAll();
+        return signalRepository.findAll(); //return all signals, calls repository
     }
 
     /**
      * Retrieve a specific signal by ID
      * @param id The signal ID
-     * @return Optional containing the signal if found
+ptional containing the signal if found
      */
     public Optional<Signal> getSignalById(Integer id) {
         return signalRepository.findById(id);

@@ -36,15 +36,40 @@ function CrudTest() {
   const handleRead = async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/signals`);
-      const data = await res.json();
-      setResponse({ operation: "READ ALL", status: res.status, data });
+      const res = await fetch(`${API_BASE}/signals`); //make http request to get all signals
+      const data = await res.json(); //parse JSON string to JavaScript object
+      setResponse({ operation: "READ ALL", status: res.status, data }); //update UI with the response in JSON format
     } catch (error) {
       setResponse({ error: "Failed to read signals: " + error.message });
     }
     setLoading(false);
   };
 
+  /*
+  Example response:
+  res = {
+  status: 200,
+  ok: true,
+  headers: { ... },
+  body: '[{"id":1,"message":"first seed", ...}]'  // JSON string
+  }
+
+  data = [
+  { id: 1, message: "first seed", ... },
+  { id: 2, message: "second seed", ... },
+  { id: 3, message: "Hello World", ... }
+  ]
+  
+  response = {
+  operation: "READ ALL",
+  status: 200,
+  data: [
+    { id: 1, message: "first seed", ... },
+    { id: 2, message: "second seed", ... },
+    { id: 3, message: "Hello World", ... }
+  ]
+}
+*/
   // UPDATE - Modify an existing signal
   const handleUpdate = async () => {
     if (!message.trim()) {
@@ -86,10 +111,10 @@ function CrudTest() {
   return (
     <div className="crud-test">
       <h1>Database CRUD Test</h1>
-      <p className="subtitle">Test your backend connection to the VM database</p>
+      <p>Test your backend connection to the VM database</p>
 
       <div className="input-section">
-        <div className="input-group">
+        <div>
           <label>Message:</label>
           <input
             type="text"
@@ -100,7 +125,7 @@ function CrudTest() {
           />
         </div>
 
-        <div className="input-group">
+        <div>
           <label>Signal ID:</label>
           <input
             type="number"
@@ -113,51 +138,28 @@ function CrudTest() {
         </div>
       </div>
 
-      <div className="button-grid">
-        <button
-          className="btn btn-create"
-          onClick={handleCreate}
-          disabled={loading}
-        >
-          ➕ CREATE
-          <span className="btn-subtitle">Add new signal</span>
+      <div className="button-section">
+        <button onClick={handleCreate} disabled={loading}>
+          CREATE
         </button>
-
-        <button
-          className="btn btn-read"
-          onClick={handleRead}
-          disabled={loading}
-        >
-          📖 READ
-          <span className="btn-subtitle">Get all signals</span>
+        <button onClick={handleRead} disabled={loading}>
+          READ
         </button>
-
-        <button
-          className="btn btn-update"
-          onClick={handleUpdate}
-          disabled={loading}
-        >
-          ✏️ UPDATE
-          <span className="btn-subtitle">Modify signal #{signalId}</span>
+        <button onClick={handleUpdate} disabled={loading}>
+          UPDATE
         </button>
-
-        <button
-          className="btn btn-delete"
-          onClick={handleDelete}
-          disabled={loading}
-        >
-          🗑️ DELETE
-          <span className="btn-subtitle">Remove signal #{signalId}</span>
+        <button onClick={handleDelete} disabled={loading}>
+          DELETE
         </button>
       </div>
 
       {loading && <div className="loading">Loading...</div>}
 
       {response && (
-        <div className={`response ${response.error ? "error" : "success"}`}>
+        <div className="response">
           <h3>Response:</h3>
           {response.error ? (
-            <p className="error-message">{response.error}</p>
+            <p className="error">{response.error}</p>
           ) : (
             <>
               <p>
