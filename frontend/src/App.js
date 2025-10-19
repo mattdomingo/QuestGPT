@@ -1,5 +1,5 @@
 import { useState } from "react";
-import logo from './logo.svg';
+import logo from './logo_trasnparent_bg.png';
 import './App.css';
 
 function App() {
@@ -16,11 +16,19 @@ function App() {
         body: JSON.stringify({ message }),
       });
 
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
       const data = await response.json();
       setResponse(data);
     } catch (error) {
       console.error("Error:", error);
-      setResponse("Error connecting to backend");
+      if (error.message === 'Failed to fetch' || error.name === 'TypeError') {
+        setResponse({ message: "Backend is not running. Please start the server.", status: "error" });
+      } else {
+        setResponse({ message: `Error: ${error.message}`, status: "error" });
+      }
     }
   };
 
