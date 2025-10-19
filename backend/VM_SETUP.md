@@ -320,4 +320,3 @@ curl -X DELETE http://localhost:8080/api/signal/3
 - [Spring Boot Profiles Documentation](https://docs.spring.io/spring-boot/docs/current/reference/html/features.html#features.profiles)
 - [MySQL Docker Hub](https://hub.docker.com/_/mysql)
 - [SSH Tunneling Guide](https://www.ssh.com/academy/ssh/tunneling)
-

@@ -1109,4 +1109,3 @@ For more information, see:
 - [README.md](README.md) - Project overview and setup
 - [VM_SETUP.md](backend/VM_SETUP.md) - Detailed VM deployment guide
 - [STYLE.md](STYLE.md) - Coding standards and conventions
-

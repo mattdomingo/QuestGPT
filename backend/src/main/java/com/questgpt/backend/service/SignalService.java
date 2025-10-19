@@ -60,7 +60,7 @@ public class SignalService {
     /**
      * Retrieve a specific signal by ID
      * @param id The signal ID
-ptional containing the signal if found
+     * @return Optional containing the signal if found
      */
     public Optional<Signal> getSignalById(Integer id) {
         return signalRepository.findById(id);
