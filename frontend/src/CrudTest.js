@@ -115,8 +115,9 @@ function CrudTest() {
 
       <div className="input-section">
         <div>
-          <label>Message:</label>
+          <label htmlFor="message-input">Message:</label>
           <input
+            id="message-input"
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
@@ -126,8 +127,9 @@ function CrudTest() {
         </div>
 
         <div>
-          <label>Signal ID:</label>
+          <label htmlFor="signal-id-input">Signal ID:</label>
           <input
+            id="signal-id-input"
             type="number"
             value={signalId}
             onChange={(e) => setSignalId(e.target.value)}
