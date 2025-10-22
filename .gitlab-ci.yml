@@ -1,13 +1,42 @@
 stages:
+  - lint
   - test
 
-lint-and-test:
+lint-frontend:
+  stage: lint
+  image: node:18
+  cache:
+    paths:
+      - frontend/node_modules/
+  script:
+    - cd frontend
+    - npm install
+    - npm run lint
+  only:
+    changes:
+      - frontend/**/*
+
+lint-backend:
+  stage: lint
+  image: node:18
+  cache:
+    paths:
+      - backend/node_modules/
+  script:
+    - cd backend
+    - npm install
+    - npm run lint
+  only:
+    changes:
+      - backend/**/*
+
+test:
   stage: test
   image: node:18
   cache:
     paths:
-      - node_modules/
+      - frontend/node_modules/
+      - backend/node_modules/
   script:
-    - npm ci
-    - npm run lint
-    - npm test -- --watchAll=false
+    - cd frontend && npm install && npm test -- --watchAll=false
+    - cd ../backend && npm install && npm test -- --watchAll=false
