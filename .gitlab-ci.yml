@@ -16,6 +16,20 @@ lint-backend:
     changes:
       - backend/**/*
 
+lint-frontend:
+  stage: lint
+  image: node:18
+  cache:
+    paths:
+      - frontend/node_modules/
+  script:
+    - cd frontend
+    - npm install
+    - npm run lint
+  only:
+    changes:
+      - frontend/**/*
+
 test-frontend:
   stage: test
   image: node:18
