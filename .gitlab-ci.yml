@@ -1,0 +1,13 @@
+stages:
+  - test
+
+lint-and-test:
+  stage: test
+  image: node:18
+  cache:
+    paths:
+      - node_modules/
+  script:
+    - npm ci
+    - npm run lint
+    - npm test -- --watchAll=false
