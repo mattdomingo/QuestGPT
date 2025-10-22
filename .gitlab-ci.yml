@@ -12,9 +12,6 @@ lint-backend:
     paths:
       - backend/.gradle/
       - backend/build/
-  only:
-    changes:
-      - backend/**/*
 
 lint-frontend:
   stage: lint
@@ -26,9 +23,6 @@ lint-frontend:
     - cd frontend
     - npm install
     - npm run lint
-  only:
-    changes:
-      - frontend/**/*
 
 test-frontend:
   stage: test
@@ -40,9 +34,6 @@ test-frontend:
     - cd frontend
     - npm install
     - npm test -- --watchAll=false --coverage
-  only:
-    changes:
-      - frontend/**/*
 
 test-backend:
   stage: test
@@ -54,6 +45,3 @@ test-backend:
     paths:
       - backend/.gradle/
       - backend/build/
-  only:
-    changes:
-      - backend/**/*
