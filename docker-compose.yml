@@ -9,9 +9,12 @@ services:
       MYSQL_ROOT_HOST: "%"
     command: ["mysqld","--default-authentication-plugin=mysql_native_password"]
     ports:
-      - "53376:3306"                 # host:container
+      - "53336:3306"                  # host:container (for local development)
+      # For VM deployment, use: "3306:3306"
     volumes:
       - dbdata:/var/lib/mysql
+      # Note: AFS volume mounts don't work with Docker on this VM
+      # Initialize the database manually after container starts (see VM_SETUP.md)
 
 volumes:
   dbdata:

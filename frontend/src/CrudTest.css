@@ -1,0 +1,91 @@
+.crud-test {
+  max-width: 600px;
+  margin: 20px auto;
+  padding: 20px;
+  font-family: Arial, sans-serif;
+}
+
+.crud-test h1 {
+  margin-bottom: 10px;
+}
+
+.crud-test p {
+  color: #666;
+  margin-bottom: 20px;
+}
+
+.input-section {
+  margin-bottom: 20px;
+}
+
+.input-section div {
+  margin-bottom: 15px;
+}
+
+.input-section label {
+  display: block;
+  margin-bottom: 5px;
+}
+
+.input-section input {
+  width: 100%;
+  padding: 8px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  box-sizing: border-box;
+}
+
+.button-section {
+  margin-bottom: 20px;
+}
+
+.button-section button {
+  padding: 10px 20px;
+  margin-right: 10px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  background: #fff;
+  cursor: pointer;
+}
+
+.button-section button:hover:not(:disabled) {
+  background: #f0f0f0;
+}
+
+.button-section button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.loading {
+  margin: 20px 0;
+  color: #666;
+}
+
+.response {
+  margin-top: 20px;
+  padding: 15px;
+  border: 1px solid #ccc;
+  background: #f9f9f9;
+}
+
+.response h3 {
+  margin-top: 0;
+}
+
+.response p {
+  margin: 10px 0;
+}
+
+.response pre {
+  background: #fff;
+  padding: 10px;
+  border: 1px solid #ddd;
+  overflow-x: auto;
+  font-size: 12px;
+}
+
+.response .error {
+  color: #d00;
+}
