@@ -33,6 +33,12 @@ public interface GameSessionRepository extends JpaRepository<GameSession, Intege
     /**
      * Find a game session by its unique session token
      * 
+     * Spring Data JPA will generate the query implementation at runtime.
+     * find -> SELECT
+     * By -> FROM
+     * SessionToken -> session_token
+     * 
+     * 
      * @param sessionToken The unique token identifying the session
      * @return Optional containing the GameSession if found, empty otherwise
      */
