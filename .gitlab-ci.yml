@@ -1,0 +1,47 @@
+stages:
+  - lint
+  - test
+
+lint-backend:
+  stage: lint
+  image: gradle:8.5-jdk21
+  script:
+    - cd backend
+    - ./gradlew check --no-daemon
+  cache:
+    paths:
+      - backend/.gradle/
+      - backend/build/
+
+lint-frontend:
+  stage: lint
+  image: node:18
+  cache:
+    paths:
+      - frontend/node_modules/
+  script:
+    - cd frontend
+    - npm install
+    - npm run lint
+
+test-frontend:
+  stage: test
+  image: node:18
+  cache:
+    paths:
+      - frontend/node_modules/
+  script:
+    - cd frontend
+    - npm install
+    - npm test -- --watchAll=false --coverage
+
+test-backend:
+  stage: test
+  image: gradle:8.5-jdk21
+  script:
+    - cd backend
+    - ./gradlew test --no-daemon
+  cache:
+    paths:
+      - backend/.gradle/
+      - backend/build/
