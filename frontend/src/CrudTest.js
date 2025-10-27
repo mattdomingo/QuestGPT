@@ -38,9 +38,22 @@ function CrudTest() {
     try {
       const res = await fetch(`${API_BASE}/signals`); //make http request to get all signals
       const data = await res.json(); //parse JSON string to JavaScript object
-      setResponse({ operation: "READ ALL", status: res.status, data }); //update UI with the response in JSON format
+      setResponse({ operation: "READ ALL SIGNALS", status: res.status, data }); //update UI with the response in JSON format
     } catch (error) {
       setResponse({ error: "Failed to read signals: " + error.message });
+    }
+    setLoading(false);
+  };
+
+  // READ SESSIONS - Get all game sessions
+  const handleReadSessions = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/game/sessions`); //make http request to get all sessions
+      const data = await res.json(); //parse JSON string to JavaScript object
+      setResponse({ operation: "READ ALL SESSIONS", status: res.status, data }); //update UI with the response in JSON format
+    } catch (error) {
+      setResponse({ error: "Failed to read sessions: " + error.message });
     }
     setLoading(false);
   };
@@ -145,13 +158,19 @@ function CrudTest() {
           CREATE
         </button>
         <button onClick={handleRead} disabled={loading}>
-          READ
+          READ SIGNALS
         </button>
         <button onClick={handleUpdate} disabled={loading}>
           UPDATE
         </button>
         <button onClick={handleDelete} disabled={loading}>
           DELETE
+        </button>
+      </div>
+
+      <div className="button-section" style={{ marginTop: "10px" }}>
+        <button onClick={handleReadSessions} disabled={loading} style={{ backgroundColor: "#4CAF50" }}>
+          READ SESSIONS
         </button>
       </div>
 
