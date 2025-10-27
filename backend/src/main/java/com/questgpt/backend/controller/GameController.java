@@ -163,7 +163,7 @@ public class GameController {
      * @return ResponseEntity with GameSession and 200 status, or 401 if invalid
      */
     @GetMapping("/session/{token}")
-    public ResponseEntity<GameSession> getSession(@PathVariable String token) {
+    public ResponseEntity<GameSession> getSession(@PathVariable("token") String token) {
         // Validate token and retrieve session
         Optional<GameSession> sessionOpt = validationService.validateAndGetSession(token);
         
