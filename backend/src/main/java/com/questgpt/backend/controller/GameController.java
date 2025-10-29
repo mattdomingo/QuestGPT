@@ -181,7 +181,10 @@ public class GameController {
                 session.getCurrentHp(),
                 session.getDamage(),
                 session.getSpeed(),
-                session.getCoins()
+                session.getCoins(),
+                session.getCurrentPhase().name(),
+                session.getLevel(),
+                session.getEnemiesDefeated()
             );
             
             NaturalLanguageResponse response = new NaturalLanguageResponse(gameData);
@@ -242,7 +245,10 @@ public class GameController {
                 session.getCurrentHp(),
                 session.getDamage(),
                 session.getSpeed(),
-                session.getCoins()
+                session.getCoins(),
+                session.getCurrentPhase().name(),
+                session.getLevel(),
+                session.getEnemiesDefeated()
             );
             
             return ResponseEntity.status(HttpStatus.CREATED).body(response);

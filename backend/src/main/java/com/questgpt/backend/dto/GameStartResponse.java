@@ -35,6 +35,9 @@ public class GameStartResponse {
     private Integer damage;
     private Integer speed;
     private Integer coins;
+    private String currentPhase;  
+    private Integer level;         
+    private Integer enemiesDefeated; 
     
     // Constructors
     public GameStartResponse() {
@@ -42,7 +45,8 @@ public class GameStartResponse {
     
     public GameStartResponse(String sessionToken, String playerName, String buildType, 
                             Integer maxHp, Integer currentHp, Integer damage, 
-                            Integer speed, Integer coins) {
+                            Integer speed, Integer coins, String currentPhase, 
+                            Integer level, Integer enemiesDefeated) {
         this.sessionToken = sessionToken;
         this.playerName = playerName;
         this.buildType = buildType;
@@ -51,6 +55,9 @@ public class GameStartResponse {
         this.damage = damage;
         this.speed = speed;
         this.coins = coins;
+        this.currentPhase = currentPhase;
+        this.level = level;
+        this.enemiesDefeated = enemiesDefeated;
     }
     
     // Getters and Setters
@@ -116,6 +123,30 @@ public class GameStartResponse {
     
     public void setCoins(Integer coins) {
         this.coins = coins;
+    }
+
+    public String getCurrentPhase() {
+        return currentPhase;
+    }
+    
+    public void setCurrentPhase(String currentPhase) {
+        this.currentPhase = currentPhase;
+    }
+    
+    public Integer getLevel() {
+        return level;
+    }
+    
+    public void setLevel(Integer level) {
+        this.level = level;
+    }
+    
+    public Integer getEnemiesDefeated() {
+        return enemiesDefeated;
+    }
+    
+    public void setEnemiesDefeated(Integer enemiesDefeated) {
+        this.enemiesDefeated = enemiesDefeated;
     }
 }
 
