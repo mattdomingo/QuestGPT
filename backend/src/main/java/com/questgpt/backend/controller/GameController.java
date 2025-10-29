@@ -35,9 +35,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.questgpt.backend.dto.GameStartRequest;
 import com.questgpt.backend.dto.GameStartResponse;
+import com.questgpt.backend.dto.NaturalLanguageRequest;
+import com.questgpt.backend.dto.NaturalLanguageResponse;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.service.SessionManagementService;
 import com.questgpt.backend.service.SessionValidationService;
+import com.questgpt.backend.util.NaturalLanguageParser;
 
 @RestController
 @RequestMapping("/api/game")
@@ -54,81 +57,6 @@ public class GameController {
         this.validationService = validationService;
     }
     
-    /**
-     * POST /api/game/start
-     * 
-     * Create a new game session for a player.
-     * Generates a unique session token and initializes player stats
-     * based on the chosen build type.
-     * 
-     * Request Body:
-     * {
-     *   "playerName": "Hero",
-     *   "buildType": "Heavy"
-     * }
-     * 
-     * Success Response (201 Created):
-     * {
-     *   "sessionToken": "xK7DpRw3vN8hF2mL9qT5bU1cY4zA6wE8",
-     *   "playerName": "Hero",
-     *   "buildType": "Heavy",
-     *   "maxHp": 150,
-     *   "currentHp": 150,
-     *   "damage": 25,
-     *   "speed": 5,
-     *   "coins": 50
-     * }
-     * 
-     * @param request GameStartRequest containing playerName and buildType
-     * @return ResponseEntity with GameStartResponse and 201 status, or error status
-     */
-    @PostMapping("/start")
-    public ResponseEntity<GameStartResponse> startGame(@RequestBody GameStartRequest request) {
-        try {
-            // Validate input
-            if (request.getPlayerName() == null || request.getPlayerName().trim().isEmpty()) {
-                return ResponseEntity.badRequest().build();
-            }
-            
-            if (request.getBuildType() == null || request.getBuildType().trim().isEmpty()) {
-                return ResponseEntity.badRequest().build();
-            }
-            
-            // Convert buildType string to enum
-            GameSession.BuildType buildType;
-            try {
-                buildType = GameSession.BuildType.valueOf(request.getBuildType());
-            } catch (IllegalArgumentException e) {
-                // Invalid build type
-                return ResponseEntity.badRequest().build();
-            }
-            
-            // Create new game session
-            GameSession session = sessionService.createSession(
-                request.getPlayerName(),
-                buildType
-            );
-            
-            // Build response with session data
-            GameStartResponse response = new GameStartResponse(
-                session.getSessionToken(),
-                session.getPlayerName(),
-                session.getBuildType().name(),
-                session.getMaxHp(),
-                session.getCurrentHp(),
-                session.getDamage(),
-                session.getSpeed(),
-                session.getCoins()
-            );
-            
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-            
-        } catch (Exception e) {
-            // Log error and return 500
-            logger.error("Error creating game session", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
-    }
     
     /**
      * GET /api/game/session/{token}
@@ -206,5 +134,123 @@ public class GameController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
-}
+    /**
+     * POST /api/game/start-natural
+     * 
+     * Create a new game session from natural language input.
+     * Parses user text to extract player name and build type.
+     * 
+     * @param request Natural language input from user
+     * @return Response with game data or error message
+     */
+    @PostMapping("/start-natural")
+    public ResponseEntity<NaturalLanguageResponse> startGameFromNaturalLanguage(
+            @RequestBody NaturalLanguageRequest request) {
+        
+        try {
+            if (request.getUserInput() == null || request.getUserInput().trim().isEmpty()) {
+                NaturalLanguageResponse errorResponse = new NaturalLanguageResponse(
+                    "Please tell me your name and what type of character you want to be!"
+                );
+                return ResponseEntity.badRequest().body(errorResponse);
+            }
+            
+            // Parse natural language
+            NaturalLanguageParser.ParseResult parsed = 
+                NaturalLanguageParser.parse(request.getUserInput());
+            
+            if (!parsed.isValid()) {
+                NaturalLanguageResponse errorResponse = new NaturalLanguageResponse(
+                    parsed.getMissingFieldsMessage()
+                );
+                return ResponseEntity.badRequest().body(errorResponse);
+            }
+            
+            // Create session using existing service
+            GameSession session = sessionService.createSession(
+                parsed.getPlayerName(),
+                parsed.getBuildType()
+            );
+            
+            // Build response
+            GameStartResponse gameData = new GameStartResponse(
+                session.getSessionToken(),
+                session.getPlayerName(),
+                session.getBuildType().name(),
+                session.getMaxHp(),
+                session.getCurrentHp(),
+                session.getDamage(),
+                session.getSpeed(),
+                session.getCoins()
+            );
+            
+            NaturalLanguageResponse response = new NaturalLanguageResponse(gameData);
+            
+            logger.info("Natural language session created: player={}, build={}", 
+                    parsed.getPlayerName(), parsed.getBuildType());
+            
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            
+        } catch (Exception e) {
+            logger.error("Error in natural language game start", e);
+            NaturalLanguageResponse errorResponse = new NaturalLanguageResponse(
+                "Something went wrong. Please try again."
+            );
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+        }
+    }
 
+     /**
+      * old start game endpoint, just use for testing later (does same thing just with button)
+      * @param request GameStartRequest containing playerName and buildType
+      * @return ResponseEntity with GameStartResponse and 201 status, or error status
+      * @deprecated Use startGameFromNaturalLanguage instead
+     */
+    @PostMapping("/start")
+    public ResponseEntity<GameStartResponse> startGame(@RequestBody GameStartRequest request) {
+        try {
+            // Validate input
+            if (request.getPlayerName() == null || request.getPlayerName().trim().isEmpty()) {
+                return ResponseEntity.badRequest().build();
+            }
+            
+            if (request.getBuildType() == null || request.getBuildType().trim().isEmpty()) {
+                return ResponseEntity.badRequest().build();
+            }
+            
+            // Convert buildType string to enum
+            GameSession.BuildType buildType;
+            try {
+                buildType = GameSession.BuildType.valueOf(request.getBuildType());
+            } catch (IllegalArgumentException e) {
+                // Invalid build type
+                return ResponseEntity.badRequest().build();
+            }
+            
+            // Create new game session
+            GameSession session = sessionService.createSession(
+                request.getPlayerName(),
+                buildType
+            );
+            
+            // Build response with session data
+            GameStartResponse response = new GameStartResponse(
+                session.getSessionToken(),
+                session.getPlayerName(),
+                session.getBuildType().name(),
+                session.getMaxHp(),
+                session.getCurrentHp(),
+                session.getDamage(),
+                session.getSpeed(),
+                session.getCoins()
+            );
+            
+            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            
+        } catch (Exception e) {
+            // Log error and return 500
+            logger.error("Error creating game session", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+}
