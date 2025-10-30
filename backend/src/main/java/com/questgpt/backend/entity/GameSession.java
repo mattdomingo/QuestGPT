@@ -22,14 +22,19 @@
 package com.questgpt.backend.entity;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -71,6 +76,12 @@ public class GameSession {
     @Column(nullable = false)
     private Integer speed;
     
+    @Column(name = "current_stamina", nullable = false)
+    private Integer currentStamina;
+    
+    @Column(name = "max_stamina", nullable = false)
+    private Integer maxStamina = 100;
+    
     @Column(nullable = false)
     private Integer coins = 0;
     
@@ -94,6 +105,35 @@ public class GameSession {
     
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
+
+
+    // Relationships
+    @OneToMany(mappedBy = "gameSession", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    private List<Enemy> enemies = new ArrayList<>();
+
+    @OneToMany(mappedBy = "gameSession", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Item> items = new ArrayList<>();
+
+    public List<Enemy> getEnemies() { return enemies; }
+    public void setEnemies(List<Enemy> enemies) { this.enemies = enemies; }
+
+    public Enemy getCurrentEnemy() {
+        return enemies.isEmpty() ? null : enemies.get(enemies.size() - 1);
+    }
+
+    public List<Item> getItems() { return items; }
+    public void setItems(List<Item> items) { this.items = items; }
+
+    public void addItem(Item item) {
+        items.add(item);
+        item.setGameSession(this);
+    }
+    public void removeItem(Item item) {
+        items.remove(item);
+        item.setGameSession(null);
+    }
+
+
     
     // Lifecycle hooks
     @PrePersist
@@ -142,18 +182,24 @@ public class GameSession {
                 this.currentHp = 150;
                 this.damage = 25;
                 this.speed = 5;
+                this.currentStamina = 100;
+                this.maxStamina = 100;
             }
             case Light -> {
                 this.maxHp = 80;
                 this.currentHp = 80;
                 this.damage = 15;
                 this.speed = 20;
+                this.currentStamina = 100;
+                this.maxStamina = 100;
             }
             case Balanced -> {
                 this.maxHp = 100;
                 this.currentHp = 100;
                 this.damage = 20;
                 this.speed = 12;
+                this.currentStamina = 100;
+                this.maxStamina = 100;
             }
         }
         this.coins = 50; // Starting coins for all builds
@@ -241,6 +287,22 @@ public class GameSession {
     
     public void setSpeed(Integer speed) {
         this.speed = speed;
+    }
+    
+    public Integer getCurrentStamina() {
+        return currentStamina;
+    }
+    
+    public void setCurrentStamina(Integer currentStamina) {
+        this.currentStamina = currentStamina;
+    }
+    
+    public Integer getMaxStamina() {
+        return maxStamina;
+    }
+    
+    public void setMaxStamina(Integer maxStamina) {
+        this.maxStamina = maxStamina;
     }
     
     public Integer getCoins() {
