@@ -209,6 +209,7 @@ public class GameController {
       * @return ResponseEntity with GameStartResponse and 201 status, or error status
       * @deprecated Use startGameFromNaturalLanguage instead
      */
+    @Deprecated
     @PostMapping("/start")
     public ResponseEntity<GameStartResponse> startGame(@RequestBody GameStartRequest request) {
         try {
