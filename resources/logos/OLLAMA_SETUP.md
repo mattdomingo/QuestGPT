@@ -15,7 +15,8 @@ It covers starting/stopping the container, pulling new models, and safely runnin
 
 The Ollama container runs a single shared model server that everyone can access.  
 
-**Do not use** `docker exec -it ollama ollama run ...` — it interferes with the running service because it creates a single-user interactive session. Instead, use `curl http://128.105.37.209:11434/api/generate -d '{ "model": "<model_name>", "prompt": "<prompt>" }'` (remove the <> in model_name and prompt)
+**Do not use** `docker exec -it ollama ollama run ...` — it interferes with the running service because it creates a single-user interactive session. 
+Instead, use `curl http://128.105.37.209:11434/api/generate -d '{ "model": "<model_name>", "prompt": "<prompt>" }'` (remove the <> in model_name and prompt)
 
 ---
 
@@ -87,7 +88,7 @@ This means multiple users can safely connect **simultaneously** over port `11434
 
 **Do not** open interactive sessions inside the container (e.g. `docker exec -it ollama ollama run <model_name>` from inside).  
 Those are single-user operations and can disrupt the running daemon.
-We will handle requests using the curl command. The ollama API is designed to handle multiple requests simultaneously. 
+We should handle requests using the curl command as the ollama API is designed to handle multiple requests simultaneously. 
 
 ---
 
