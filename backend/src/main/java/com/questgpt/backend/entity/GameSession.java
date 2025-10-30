@@ -94,6 +94,33 @@ public class GameSession {
     
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
+
+
+    // CHANGES TO GAMESESSION //
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @JoinColumn(name = "enemy_id")
+    private Enemy enemy;
+
+    @OneToMany(mappedBy = "session", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<InventoryItem> inventory = new ArrayList<>();
+
+    public Enemy getEnemy() { return enemy; }
+    public void setEnemy(Enemy enemy) { this.enemy = enemy; }
+
+    public List<InventoryItem> getInventory() { return inventory; }
+    public void setInventory(List<InventoryItem> inventory) { this.inventory = inventory; }
+
+    public void addInventoryItem(InventoryItem item) {
+        inventory.add(item);
+        item.setSession(this);
+    }
+    public void removeInventoryItem(InventoryItem item) {
+        inventory.remove(item);
+        item.setSession(null);
+    }
+    // END CHANGES TO GAMESESSION //
+
+
     
     // Lifecycle hooks
     @PrePersist

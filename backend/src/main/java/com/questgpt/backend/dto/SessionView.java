@@ -1,10 +1,11 @@
 package com.questgpt.backend.dto;
 
-import jave.util.List;
+import java.util.List;
 
 /**
  * DTO representing what the frontend receives after any game action
  * Includes only the information needed for the frontend to render the current session state
+ * Lightweight view of the GameSession entity
  */
 public class SessionView{
 
@@ -27,9 +28,9 @@ public class SessionView{
 
     //enemy info (null if not in FIGHT phase)
     private String enemyName;
-    private int enemyHp;
-    private int enemyDamage;
-    private int enemyStamina;
+    private Integer enemyHp;
+    private Integer enemyDamage;
+    private Integer enemyStamina;
 
     //item lists
     private List<ItemView> inventory;
@@ -47,17 +48,19 @@ public class SessionView{
         private String kind; //WEAPON, ARMOR, POTION, etc.
         private int price;
         private String description;
+        private int quantity;
     
 
         //constructors
         public ItemView() {}
 
-        public ItemView(Long id, String name, String kind, int price, String description) {
+        public ItemView(Long id, String name, String kind, int price, String description, int quantity) {
             this.id = id;
             this.name = name;
             this.kind = kind;
             this.price = price;
             this.description = description;
+            this.quantity = quantity;
         }
 
         //getters and setters
@@ -90,6 +93,12 @@ public class SessionView{
         }
         public void setDescription(String description) {
             this.description = description;
+        }
+        public int getQuantity() {
+            return quantity;
+        }
+        public void setQuantity(int quantity) {
+            this.quantity = quantity;
         }
 
     }
