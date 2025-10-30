@@ -23,23 +23,23 @@ public class Enemy {
 
     //enemy hp
     @Column(nullable = false)
-    private int hp;
+    private Integer hp;
 
-    //enemy health stamina
+    //enemy stamina
     @Column(nullable = false)
-    private int stamina;
+    private Integer stamina;
 
     //enemy damage
     @Column(nullable = false)
-    private int damage;
+    private Integer damage;
+
+    //enemy speed
+    @Column(nullable = false)
+    private Integer speed;
 
     //how many coins the enemy gives when defeated
     @Column(nullable = false)
-    private int coins; // = 10 * level or something
-
-    //enemy level - could be used to scale difficulty
-    // @Column(nullable = false)
-    // private int level;
+    private Integer coins;
 
     //foreign key to GameSession
     @ManyToOne(fetch = FetchType.LAZY)
@@ -49,12 +49,14 @@ public class Enemy {
     //constructors
     public Enemy(){}
 
-    public Enemy(String name, int hp, int stamina, int damage, int coins) {
+    public Enemy(String name, Integer hp, Integer stamina, Integer damage, Integer speed, Integer coins, GameSession gameSession) {
         this.name = name;
         this.hp = hp;
         this.stamina = stamina;
         this.damage = damage;
+        this.speed = speed;
         this.coins = coins;
+        this.gameSession = gameSession;
     }
 
     //getters and setters
@@ -72,26 +74,45 @@ public class Enemy {
         this.name = name;
     }
 
-    public int getLevel() {
-        return level;
+    public Integer getHp() {
+        return hp;
     }
-    public void setLevel(int level) {
-        this.level = level;
-    }
-
-    public int getHp() {
-        return healthPoints;
-    }
-    public void setHp(int healthPoints) {
-        this.healthPoints = healthPoints;
+    public void setHp(Integer hp) {
+        this.hp = hp;
     }
 
-    public int getDamage() {
+    public Integer getStamina() {
+        return stamina;
+    }
+    public void setStamina(Integer stamina) {
+        this.stamina = stamina;
+    }
+
+    public Integer getDamage() {
         return damage;
     }
-    public void setDamage(int damage) {
+    public void setDamage(Integer damage) {
         this.damage = damage;
     }
 
+    public Integer getSpeed() {
+        return speed;
+    }
+    public void setSpeed(Integer speed) {
+        this.speed = speed;
+    }
 
+    public Integer getCoins() {
+        return coins;
+    }
+    public void setCoins(Integer coins) {
+        this.coins = coins;
+    }
+
+    public GameSession getGameSession() {
+        return gameSession;
+    }
+    public void setGameSession(GameSession gameSession) {
+        this.gameSession = gameSession;
+    }
 }

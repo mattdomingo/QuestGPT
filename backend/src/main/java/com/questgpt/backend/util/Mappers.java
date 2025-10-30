@@ -1,8 +1,8 @@
 package com.questgpt.backend.util;
 
 import com.questgpt.backend.dto.SessionView;
-import com.questgpt.backend.entity.InventoryItem;
-import com.questgpt.backend.entity.StoreItem;
+import com.questgpt.backend.entity.Item;
+import com.questgpt.backend.entity.ItemStats;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.Enemy;
 import java.util.Collections;
@@ -22,13 +22,13 @@ public final class Mappers {
      * Convert current game session and messages into a frontend-friendly snapshot (SessionView)
      * 
      */
-    public static SessionView toSessionView(GameSession session, List<String> messages, List<InventoryItem> inventory, List<SessionView.ItemView> storeItems){
+    public static SessionView toSessionView(GameSession session, List<String> messages, List<Item> inventory, List<SessionView.ItemView> storeItems){
 
         SessionView view = new SessionView();
 
         //session id and phase
         view.setSessionToken(session.getSessionToken());
-        view.setPhase(session.getPhase() != null ? session.getPhase().name() : "UNKNOWN");
+        view.setPhase(session.getCurrentPhase() != null ? session.getCurrentPhase().name() : "UNKNOWN");
 
         //player info
         view.setPlayerName(session.getPlayerName());
@@ -59,10 +59,10 @@ public final class Mappers {
         List<SessionView.ItemView> inv = inventory!= null ?
             inventory.stream()
                 .filter(item -> item != null)
-                .map(Mappers::fromInventoryEntity) //convert each InventoryItem to SessionView.ItemView (frontend friendly dto)
+                .map(Mappers::fromItemEntity) //convert each Item to SessionView.ItemView (frontend friendly dto)
                 .collect(Collectors.toList())
             : Collections.emptyList();
-        view.setInventoryItems(inv);
+        view.setInventory(inv);
 
         // store items (will already be converted to DTOs by StoreService)
         view.setStoreItems(storeItems != null ? storeItems : Collections.emptyList());
@@ -74,33 +74,35 @@ public final class Mappers {
     }
 
     /**
-     * Convert InventoryItem entity to frontend-friendly DTO
+     * Convert Item entity to frontend-friendly DTO
      */
-    public static SessionView.ItemView fromInventoryEntity(InventoryItem item){
-        if(item == null) return null;
+    public static SessionView.ItemView fromItemEntity(Item item){
+        if(item == null || item.getItemStats() == null) return null;
 
+        ItemStats stats = item.getItemStats();
         return new SessionView.ItemView(
             item.getId(),
-            item.getName(),
-            item.getKind(),
-            item.getPrice(),
-            item.getDescription(),
-            item.getQuantity()
-        )
+            stats.getItemName(),
+            stats.getItemType(),
+            item.getPricePaid(),
+            stats.getDescription(),
+            1 // Items don't stack - each is unique instance
+        );
     }
 
     /**
-     * Convert StoreItem entity to frontend-friendly DTO
+     * Convert ItemStats template to frontend-friendly DTO
+     * Used for displaying store inventory
      */
-    public static SessionView.ItemView fromStoreEntity(StoreItem item){
-        if(item == null) return null;
+    public static SessionView.ItemView fromItemStatsEntity(ItemStats stats){
+        if(stats == null) return null;
 
         return new SessionView.ItemView(
-            item.getId(),
-            item.getName(),
-            item.getKind(),
-            item.getPrice(),
-            item.getDescription(),
+            stats.getId(),
+            stats.getItemName(),
+            stats.getItemType(),
+            stats.getBaseCost(),
+            stats.getDescription(),
             1 //default quantity 1 for store items
         );
     }
@@ -119,7 +121,7 @@ public final class Mappers {
     //get enemy safely (may be null)
     private static Enemy getEnemySafely(GameSession session) {
         try {
-            return session.getEnemy();
+            return session.getCurrentEnemy();
         } catch (Exception e) {
             return null;
         }

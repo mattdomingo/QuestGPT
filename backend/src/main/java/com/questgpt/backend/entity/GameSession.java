@@ -22,14 +22,19 @@
 package com.questgpt.backend.entity;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -71,6 +76,12 @@ public class GameSession {
     @Column(nullable = false)
     private Integer speed;
     
+    @Column(name = "current_stamina", nullable = false)
+    private Integer currentStamina;
+    
+    @Column(name = "max_stamina", nullable = false)
+    private Integer maxStamina = 100;
+    
     @Column(nullable = false)
     private Integer coins = 0;
     
@@ -96,29 +107,31 @@ public class GameSession {
     private LocalDateTime expiresAt;
 
 
-    // CHANGES TO GAMESESSION //
-    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-    @JoinColumn(name = "enemy_id")
-    private Enemy enemy;
+    // Relationships
+    @OneToMany(mappedBy = "gameSession", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    private List<Enemy> enemies = new ArrayList<>();
 
-    @OneToMany(mappedBy = "session", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<InventoryItem> inventory = new ArrayList<>();
+    @OneToMany(mappedBy = "gameSession", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Item> items = new ArrayList<>();
 
-    public Enemy getEnemy() { return enemy; }
-    public void setEnemy(Enemy enemy) { this.enemy = enemy; }
+    public List<Enemy> getEnemies() { return enemies; }
+    public void setEnemies(List<Enemy> enemies) { this.enemies = enemies; }
 
-    public List<InventoryItem> getInventory() { return inventory; }
-    public void setInventory(List<InventoryItem> inventory) { this.inventory = inventory; }
-
-    public void addInventoryItem(InventoryItem item) {
-        inventory.add(item);
-        item.setSession(this);
+    public Enemy getCurrentEnemy() {
+        return enemies.isEmpty() ? null : enemies.get(enemies.size() - 1);
     }
-    public void removeInventoryItem(InventoryItem item) {
-        inventory.remove(item);
-        item.setSession(null);
+
+    public List<Item> getItems() { return items; }
+    public void setItems(List<Item> items) { this.items = items; }
+
+    public void addItem(Item item) {
+        items.add(item);
+        item.setGameSession(this);
     }
-    // END CHANGES TO GAMESESSION //
+    public void removeItem(Item item) {
+        items.remove(item);
+        item.setGameSession(null);
+    }
 
 
     
@@ -169,18 +182,24 @@ public class GameSession {
                 this.currentHp = 150;
                 this.damage = 25;
                 this.speed = 5;
+                this.currentStamina = 100;
+                this.maxStamina = 100;
             }
             case Light -> {
                 this.maxHp = 80;
                 this.currentHp = 80;
                 this.damage = 15;
                 this.speed = 20;
+                this.currentStamina = 100;
+                this.maxStamina = 100;
             }
             case Balanced -> {
                 this.maxHp = 100;
                 this.currentHp = 100;
                 this.damage = 20;
                 this.speed = 12;
+                this.currentStamina = 100;
+                this.maxStamina = 100;
             }
         }
         this.coins = 50; // Starting coins for all builds
@@ -268,6 +287,22 @@ public class GameSession {
     
     public void setSpeed(Integer speed) {
         this.speed = speed;
+    }
+    
+    public Integer getCurrentStamina() {
+        return currentStamina;
+    }
+    
+    public void setCurrentStamina(Integer currentStamina) {
+        this.currentStamina = currentStamina;
+    }
+    
+    public Integer getMaxStamina() {
+        return maxStamina;
+    }
+    
+    public void setMaxStamina(Integer maxStamina) {
+        this.maxStamina = maxStamina;
     }
     
     public Integer getCoins() {

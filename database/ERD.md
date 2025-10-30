@@ -11,6 +11,8 @@ erDiagram
     GameSession ||--o{ BattleEvent : "has"
     GameSession ||--o{ ShopEvent : "visits"
     GameSession ||--o{ Item : "owns"
+    GameSession ||--o{ Enemy : "spawns"
+    BattleEvent }o--|| Enemy : "fought"
     ShopEvent ||--o{ Item : "sold"
     ItemStats ||--o{ Item : "instance of"
 
@@ -22,6 +24,8 @@ erDiagram
         enum build_type "Heavy, Light, or Balanced"
         int current_hp "Current hit points"
         int max_hp "Maximum hit points"
+        int current_stamina "Current stamina points"
+        int max_stamina "Maximum stamina points"
         int damage "Attack damage"
         int speed "Movement/action speed"
         int coins "In-game currency"
@@ -33,16 +37,21 @@ erDiagram
         datetime expires_at "Session expiration time"
     }
 
+    Enemy {
+        int id PK "Auto-increment primary key"
+        int session_id FK "References GameSession"
+        string name "Enemy name"
+        int hp "Enemy hit points"
+        int stamina "Enemy stamina points"
+        int damage "Enemy attack damage"
+        int speed "Enemy action speed"
+        int coins "Coins rewarded on defeat"
+    }
+
     BattleEvent {
         int id PK
         int session_id FK "References GameSession"
-        string enemy_name "LLM-generated name"
-        string enemy_description "LLM backstory"
-        string enemy_appearance "LLM visual description"
-        string enemy_type "Category/species"
-        int enemy_hp "Enemy hit points"
-        int enemy_damage "Enemy attack damage"
-        int enemy_speed "Enemy action speed"
+        int enemy_id FK "References Enemy (instance data)"
         int damage_dealt "Damage player dealt"
         int damage_taken "Damage player received"
         boolean victory "Battle outcome"

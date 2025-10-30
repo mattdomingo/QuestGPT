@@ -188,24 +188,24 @@ public class SessionView{
         this.enemyName = enemyName;
     }
 
-    public int getEnemyHp() {
+    public Integer getEnemyHp() {
         return enemyHp;
     }
-    public void setEnemyHp(int enemyHp) {
+    public void setEnemyHp(Integer enemyHp) {
         this.enemyHp = enemyHp;
     }
 
-    public int getEnemyDamage() {
+    public Integer getEnemyDamage() {
         return enemyDamage;
     }
-    public void setEnemyDamage(int enemyDamage) {
+    public void setEnemyDamage(Integer enemyDamage) {
         this.enemyDamage = enemyDamage;
     }
 
-    public int getEnemyStamina() {
+    public Integer getEnemyStamina() {
         return enemyStamina;
     }
-    public void setEnemyStamina(int enemyStamina) {
+    public void setEnemyStamina(Integer enemyStamina) {
         this.enemyStamina = enemyStamina;
     }
 
