@@ -16,7 +16,6 @@ It covers starting/stopping the container, pulling new models, and safely runnin
 The Ollama container runs a single shared model server that everyone can access.  
 
 **Do not use** `docker exec -it ollama ollama run ...` — it interferes with the running service because it creates a single-user interactive session. 
-Instead, use `curl http://128.105.37.209:11434/api/generate -d '{ "model": "<model_name>", "prompt": "<prompt>" }'` (remove the <> in model_name and prompt)
 
 ---
 
