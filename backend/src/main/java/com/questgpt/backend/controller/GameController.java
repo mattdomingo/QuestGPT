@@ -33,11 +33,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.questgpt.backend.dto.ActionRequest;
+import com.questgpt.backend.dto.ActionResponse;
 import com.questgpt.backend.dto.GameStartRequest;
 import com.questgpt.backend.dto.GameStartResponse;
 import com.questgpt.backend.dto.NaturalLanguageRequest;
 import com.questgpt.backend.dto.NaturalLanguageResponse;
+import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.service.ActionCoordinatorService;
 import com.questgpt.backend.service.SessionManagementService;
 import com.questgpt.backend.service.SessionValidationService;
 import com.questgpt.backend.util.NaturalLanguageParser;
@@ -50,11 +54,14 @@ public class GameController {
     
     private final SessionManagementService sessionService;
     private final SessionValidationService validationService;
+    private final ActionCoordinatorService actionCoordinator;
     
     public GameController(SessionManagementService sessionService,
-                         SessionValidationService validationService) {
+                         SessionValidationService validationService,
+                         ActionCoordinatorService actionCoordinator) {
         this.sessionService = sessionService;
         this.validationService = validationService;
+        this.actionCoordinator = actionCoordinator;
     }
     
     
@@ -258,6 +265,94 @@ public class GameController {
             // Log error and return 500
             logger.error("Error creating game session", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+    
+    /**
+     * POST /api/game/action
+     * 
+     * Process player action during gameplay (fight, shop, etc.)
+     * Parses natural language input to determine intent and routes to appropriate handler.
+     * 
+     * Request Body:
+     * {
+     *   "sessionToken": "xK7DpRw3vN8hF2mL9qT5bU1cY4zA6wE8",
+     *   "userInput": "attack the enemy"
+     * }
+     * 
+     * Success Response (200 OK):
+     * {
+     *   "sessionView": {
+     *     "sessionToken": "xK7DpRw3...",
+     *     "phase": "FIGHT",
+     *     "playerName": "Hero",
+     *     "currentHp": 120,
+     *     "maxHp": 150,
+     *     "damage": 25,
+     *     "coins": 70,
+     *     "enemyName": "Goblin Scout",
+     *     "enemyHp": 30,
+     *     "inventory": [...],
+     *     "storeItems": [],
+     *     "messages": ["You strike Goblin Scout for 25 damage!"]
+     *   },
+     *   "errorMessage": null
+     * }
+     * 
+     * Error Response (400 Bad Request):
+     * {
+     *   "sessionView": null,
+     *   "errorMessage": "I don't understand that action. Try 'attack' to fight or 'shop' to visit the store."
+     * }
+     * 
+     * Error Response (401 Unauthorized):
+     * Invalid or expired session token
+     * 
+     * @param request ActionRequest with sessionToken and userInput
+     * @return ResponseEntity with ActionResponse containing SessionView
+     */
+    @PostMapping("/action")
+    public ResponseEntity<ActionResponse> processAction(@RequestBody ActionRequest request) {
+        try {
+            // Validate input
+            if (request.getSessionToken() == null || request.getSessionToken().trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                    .body(ActionResponse.error("Session token is required"));
+            }
+            
+            if (request.getUserInput() == null || request.getUserInput().trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                    .body(ActionResponse.error("User input is required"));
+            }
+            
+            // Validate session exists and is active
+            Optional<GameSession> sessionOpt = validationService.validateAndGetSession(request.getSessionToken());
+            if (sessionOpt.isEmpty()) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ActionResponse.error("Invalid or expired session"));
+            }
+            
+            // Process action through coordinator
+            SessionView sessionView = actionCoordinator.processAction(
+                request.getSessionToken(), 
+                request.getUserInput()
+            );
+            
+            logger.info("Action processed successfully for session: {}", request.getSessionToken());
+            
+            return ResponseEntity.ok(ActionResponse.success(sessionView));
+            
+        } catch (IllegalArgumentException e) {
+            // Handle validation errors (unknown action, invalid input, etc.)
+            logger.warn("Action validation error: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                .body(ActionResponse.error(e.getMessage()));
+                
+        } catch (Exception e) {
+            // Handle unexpected errors
+            logger.error("Error processing action", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ActionResponse.error("An error occurred while processing your action"));
         }
     }
 }

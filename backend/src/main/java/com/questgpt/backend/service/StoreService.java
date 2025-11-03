@@ -1,7 +1,36 @@
+/**
+ * StoreService.java
+ * 
+ * Service layer for handling shop/store actions.
+ * Manages shop visits, inventory generation, item purchases, and shop event recording.
+ * 
+ * Primary Purpose:
+ * - Process shop actions from player input
+ * - Create or retrieve shop events (tracks NPC shopkeeper details)
+ * - Generate store inventory from ItemStats templates
+ * - Handle item purchases (buy only for now)
+ * - Update player coins and inventory
+ * - Return updated game state as SessionView
+ * 
+ * Current Implementation:
+ * - Stub/framework for future shop system
+ * - Basic purchase functionality placeholder
+ * - Proper data flow structure for expansion
+ */
+
 package com.questgpt.backend.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.questgpt.backend.dto.SessionView;
-import com.questgpt.backend.dto.StoreCommand;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.entity.ItemStats;
@@ -11,235 +40,146 @@ import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.repository.ItemStatsRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 import com.questgpt.backend.util.Mappers;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
-
-/**
- * StoreService.java
- * 
- * Service layer for handling shop/store workflows
- * Manages store inventory generation, buying, and selling items
- */
 @Service
 public class StoreService {
     
-    private final GameSessionRepository sessionRepo;
-    private final ItemStatsRepository itemStatsRepo;
-    private final ItemRepository itemRepo;
-    private final ShopEventRepository shopRepo;
+    private static final Logger logger = LoggerFactory.getLogger(StoreService.class);
     
-    public StoreService(GameSessionRepository sessionRepo,
-                       ItemStatsRepository itemStatsRepo,
-                       ItemRepository itemRepo,
-                       ShopEventRepository shopRepo) {
-        this.sessionRepo = sessionRepo;
-        this.itemStatsRepo = itemStatsRepo;
-        this.itemRepo = itemRepo;
-        this.shopRepo = shopRepo;
+    private final GameSessionRepository sessionRepository;
+    private final ShopEventRepository shopEventRepository;
+    private final ItemStatsRepository itemStatsRepository;
+    private final ItemRepository itemRepository;
+    
+    public StoreService(GameSessionRepository sessionRepository,
+                       ShopEventRepository shopEventRepository,
+                       ItemStatsRepository itemStatsRepository,
+                       ItemRepository itemRepository) {
+        this.sessionRepository = sessionRepository;
+        this.shopEventRepository = shopEventRepository;
+        this.itemStatsRepository = itemStatsRepository;
+        this.itemRepository = itemRepository;
     }
     
     /**
-     * Handle a store action command from the player
+     * Handle store action from player
      * 
-     * @param token Session token for authentication
-     * @param command Store command (LIST, INVENTORY, BUY, SELL, DONE)
-     * @return SessionView with updated game state and store inventory
+     * @param sessionToken Player's session token
+     * @param command Original user command (for future purchase parsing)
+     * @return SessionView with updated shop state
      */
     @Transactional
-    public SessionView handleStoreAction(String token, StoreCommand command) {
-        // 1. Validate session and get GameSession
-        // Find session by token, throw exception if not found
-        Optional<GameSession> sessionOpt = sessionRepo.findBySessionToken(token);
+    public SessionView handleStoreAction(String sessionToken, String command) {
+        logger.info("Processing store action for session: {}", sessionToken);
+        
+        // Load game session
+        Optional<GameSession> sessionOpt = sessionRepository.findBySessionToken(sessionToken);
         if (sessionOpt.isEmpty()) {
             throw new IllegalArgumentException("Invalid session token");
         }
+        
         GameSession session = sessionOpt.get();
         
-        // 2. Get or create current ShopEvent
-        // Find most recent shop visit or create new one
-        List<ShopEvent> recentShops = shopRepo.findByGameSessionOrderByVisitTimeDesc(session);
-        ShopEvent currentShop;
-        if (recentShops.isEmpty()) {
-            // First time visiting shop - create new shop event
-            currentShop = new ShopEvent(session, "Mysterious Merchant", 
-                "A hooded figure with rare items", "Cloaked in shadows", 
-                "Mysterious but fair", "General");
-            currentShop = shopRepo.save(currentShop);
-        } else {
-            // Use most recent shop visit
-            currentShop = recentShops.get(0);
-        }
+        // Get or create shop event
+        ShopEvent shopEvent = getOrCreateShopEvent(session);
+        logger.debug("Using shop event: {} (NPC: {})", shopEvent.getId(), shopEvent.getNpcName());
         
-        // 3. Process action based on command type
+        // Generate store inventory
+        List<SessionView.ItemView> storeInventory = generateStoreInventory(session);
+        
+        // Process purchase if command indicates buying (STUB - to be expanded)
         List<String> messages = new ArrayList<>();
-        List<SessionView.ItemView> storeItems = new ArrayList<>();
-        
-        switch (command.getAction()) {
-            case LIST:
-                // Show available items in store
-                List<ItemStats> availableItems = generateStoreInventory(session.getLevel());
-                storeItems = availableItems.stream()
-                    .map(Mappers::fromItemStatsEntity)
-                    .collect(Collectors.toList());
-                messages.add("Welcome to the shop! Here are items available for purchase:");
-                break;
-                
-            case INVENTORY:
-                // Show player's current inventory
-                messages.add("Here is your current inventory:");
-                break;
-                
-            case BUY:
-                // Purchase an item
-                if (command.getItemId() == null) {
-                    messages.add("Error: No item ID provided");
-                } else {
-                    try {
-                        Item purchasedItem = buyItem(session, command.getItemId(), currentShop);
-                        messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
-                    } catch (IllegalArgumentException e) {
-                        messages.add("Error: " + e.getMessage());
-                    }
-                }
-                break;
-                
-            case SELL:
-                // Sell an item from inventory
-                if (command.getItemId() == null) {
-                    messages.add("Error: No item ID provided");
-                } else {
-                    try {
-                        sellItem(session, command.getItemId());
-                        messages.add("Item sold successfully");
-                    } catch (IllegalArgumentException e) {
-                        messages.add("Error: " + e.getMessage());
-                    }
-                }
-                break;
-                
-            case DONE:
-                // Exit shop and transition to next phase
-                messages.add("Thank you for visiting! Good luck on your journey.");
-                session.setCurrentPhase(GameSession.GamePhase.STORY);
-                sessionRepo.save(session);
-                break;
+        if (command != null && command.toLowerCase().contains("buy")) {
+            // TODO: Shop engineer should expand this with item name parsing, purchase logic
+            messages.add(String.format("Welcome to %s's shop! (Purchase system pending implementation)", shopEvent.getNpcName()));
+        } else {
+            messages.add(String.format("You enter %s's shop. %s greets you warmly. What would you like to buy?", 
+                shopEvent.getNpcName(), shopEvent.getNpcName()));
         }
         
-        // 4. Get player's current inventory
-        List<Item> playerInventory = itemRepo.findByGameSession(session);
+        // Update session phase to SHOP
+        session.setCurrentPhase(GameSession.GamePhase.SHOP);
+        sessionRepository.save(session);
         
-        // 5. Return SessionView with store items and messages
-        return Mappers.toSessionView(session, messages, playerInventory, storeItems);
+        // Load player inventory
+        List<Item> playerInventory = itemRepository.findByGameSession(session);
+        
+        // Convert to SessionView
+        return Mappers.toSessionView(session, messages, playerInventory, storeInventory);
     }
     
     /**
-     * Generate store inventory items based on player level
-     * Items are generated dynamically, not stored in DB until purchased
-     * 
-     * @param playerLevel The player's current level
-     * @return List of ItemStats templates available for purchase
+     * Get existing shop event for current phase or create new one
      */
-    public List<ItemStats> generateStoreInventory(int playerLevel) {
-        // 1. Query ItemStats for appropriate level range
-        // Look for items within +/- 2 levels of player's current level
-        List<ItemStats> levelAppropriateItems = itemStatsRepo.findByLevelGenerated(playerLevel);
+    private ShopEvent getOrCreateShopEvent(GameSession session) {
+        // Try to find existing shop event for this session at current level
+        List<ShopEvent> existingShops = shopEventRepository.findByGameSessionOrderByVisitTimeDesc(session);
         
-        // 2. If no items exist for this level, return empty list
-        // In future implementation, this would trigger LLM generation
-        if (levelAppropriateItems.isEmpty()) {
-            // For now, return all available items (placeholder until LLM integration)
-            return itemStatsRepo.findAll();
+        if (!existingShops.isEmpty()) {
+            // Return most recent shop event
+            return existingShops.get(0);
         }
         
-        // 3. Return list of available items
-        // Limit to 5 items to avoid overwhelming the player
-        return levelAppropriateItems.stream()
-            .limit(5)
+        // Create new shop event (STUB - to be expanded with LLM generation)
+        ShopEvent newShop = generateShopEvent(session);
+        return shopEventRepository.save(newShop);
+    }
+    
+    /**
+     * Generate shop event with NPC details (STUB implementation)
+     * TODO: Shop engineer should expand this with LLM generation
+     */
+    private ShopEvent generateShopEvent(GameSession session) {
+        ShopEvent shop = new ShopEvent();
+        shop.setGameSession(session);
+        shop.setNpcName("Merchant Grimbold");
+        shop.setNpcDescription("A weathered merchant with keen eyes");
+        shop.setNpcAppearance("An old dwarf with a long gray beard");
+        shop.setNpcPersonality("Gruff but fair");
+        shop.setShopType("General Store");
+        shop.setCoinsSpent(0);
+        
+        logger.info("Created new shop event for session {}", session.getSessionToken());
+        return shop;
+    }
+    
+    /**
+     * Generate store inventory from ItemStats templates (STUB implementation)
+     * TODO: Shop engineer should expand this with:
+     * - Level-appropriate item filtering
+     * - LLM-generated items
+     * - Dynamic pricing
+     * - Limited stock
+     */
+    private List<SessionView.ItemView> generateStoreInventory(GameSession session) {
+        // Get all item templates (or filter by level in future)
+        List<ItemStats> allItems = itemStatsRepository.findAll();
+        
+        // Convert to ItemView DTOs for store display
+        List<SessionView.ItemView> storeItems = allItems.stream()
+            .limit(5) // Limit to 5 items for now
+            .map(Mappers::fromItemStatsEntity)
             .collect(Collectors.toList());
+        
+        // If no items exist, create some basic ones (STUB)
+        if (storeItems.isEmpty()) {
+            storeItems = createBasicStoreInventory();
+        }
+        
+        return storeItems;
     }
     
     /**
-     * Purchase an item from the store
-     * 
-     * @param session The game session
-     * @param itemStatsId ID of the ItemStats template to buy
-     * @param currentShop Current shop event (for tracking purchases)
-     * @return Created Item entity added to player's inventory
+     * Create basic store inventory if none exists (STUB)
      */
-    @Transactional
-    public Item buyItem(GameSession session, Long itemStatsId, ShopEvent currentShop) {
-        // 1. Get ItemStats by ID
-        // This is the template/blueprint for the item
-        Optional<ItemStats> statsOpt = itemStatsRepo.findById(itemStatsId);
-        if (statsOpt.isEmpty()) {
-            throw new IllegalArgumentException("Item not found");
-        }
-        ItemStats stats = statsOpt.get();
+    private List<SessionView.ItemView> createBasicStoreInventory() {
+        List<SessionView.ItemView> items = new ArrayList<>();
         
-        // 2. Check if player has enough coins
-        // Compare player's coins to item's base cost
-        if (session.getCoins() < stats.getBaseCost()) {
-            throw new IllegalArgumentException("Not enough coins. Need " + stats.getBaseCost() + " but have " + session.getCoins());
-        }
+        // Create some basic items for testing
+        items.add(Mappers.toItemView(null, "Health Potion", "CONSUMABLE", 20, "Restores 30 HP", 1));
+        items.add(Mappers.toItemView(null, "Iron Sword", "WEAPON", 50, "A sturdy blade (+5 damage)", 1));
+        items.add(Mappers.toItemView(null, "Leather Armor", "ARMOR", 40, "Basic protection (+3 defense)", 1));
         
-        // 3. Create Item instance linked to session and ItemStats
-        // This creates a new owned item in player's inventory
-        Item newItem = new Item(session, stats, stats.getBaseCost());
-        newItem.setShopEvent(currentShop);
-        newItem = itemRepo.save(newItem);
-        
-        // 4. Deduct coins from session
-        // Subtract the cost from player's total coins
-        session.setCoins(session.getCoins() - stats.getBaseCost());
-        
-        // 5. Update ShopEvent coins_spent
-        // Track total amount spent in this shop visit
-        currentShop.setCoinsSpent(currentShop.getCoinsSpent() + stats.getBaseCost());
-        shopRepo.save(currentShop);
-        sessionRepo.save(session);
-        
-        // 6. Return the newly purchased item
-        return newItem;
-    }
-    
-    /**
-     * Sell an item from player's inventory
-     * 
-     * @param session The game session
-     * @param itemId ID of the Item to sell
-     */
-    @Transactional
-    public void sellItem(GameSession session, Long itemId) {
-        // 1. Get Item by ID and verify ownership
-        // Ensure the item exists and belongs to this player
-        Optional<Item> itemOpt = itemRepo.findById(itemId);
-        if (itemOpt.isEmpty()) {
-            throw new IllegalArgumentException("Item not found");
-        }
-        Item item = itemOpt.get();
-        
-        // Verify the item belongs to this session
-        if (!item.getGameSession().getId().equals(session.getId())) {
-            throw new IllegalArgumentException("Item does not belong to this player");
-        }
-        
-        // 2. Calculate sell price (typically half of purchase price)
-        // Players get back 50% of what they paid
-        int sellPrice = item.getPricePaid() / 2;
-        
-        // 3. Add coins to session
-        // Give player the sell price
-        session.setCoins(session.getCoins() + sellPrice);
-        sessionRepo.save(session);
-        
-        // 4. Delete Item from inventory
-        // Remove the item permanently from database
-        itemRepo.delete(item);
+        return items;
     }
 }
-
