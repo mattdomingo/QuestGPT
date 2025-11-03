@@ -22,19 +22,14 @@
 package com.questgpt.backend.entity;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -105,35 +100,6 @@ public class GameSession {
     
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
-
-
-    // Relationships
-    @OneToMany(mappedBy = "gameSession", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
-    private List<Enemy> enemies = new ArrayList<>();
-
-    @OneToMany(mappedBy = "gameSession", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Item> items = new ArrayList<>();
-
-    public List<Enemy> getEnemies() { return enemies; }
-    public void setEnemies(List<Enemy> enemies) { this.enemies = enemies; }
-
-    public Enemy getCurrentEnemy() {
-        return enemies.isEmpty() ? null : enemies.get(enemies.size() - 1);
-    }
-
-    public List<Item> getItems() { return items; }
-    public void setItems(List<Item> items) { this.items = items; }
-
-    public void addItem(Item item) {
-        items.add(item);
-        item.setGameSession(this);
-    }
-    public void removeItem(Item item) {
-        items.remove(item);
-        item.setGameSession(null);
-    }
-
-
     
     // Lifecycle hooks
     @PrePersist

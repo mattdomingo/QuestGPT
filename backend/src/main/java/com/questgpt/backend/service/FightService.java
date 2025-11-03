@@ -282,7 +282,7 @@ public class FightService {
         java.util.List<String> messages = java.util.List.of(result.narrativeMessage);
         
         return com.questgpt.backend.util.Mappers.toSessionView(
-            session, messages, inventory, java.util.Collections.emptyList()
+            session, messages, inventory, java.util.Collections.emptyList(), enemy
         );
     }
     

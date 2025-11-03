@@ -1,14 +1,14 @@
 package com.questgpt.backend.util;
 
-import com.questgpt.backend.dto.SessionView;
-import com.questgpt.backend.entity.Item;
-import com.questgpt.backend.entity.ItemStats;
-import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.entity.Enemy;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.stream.Collectors;
+
+import com.questgpt.backend.dto.SessionView;
+import com.questgpt.backend.entity.Enemy;
+import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.entity.Item;
+import com.questgpt.backend.entity.ItemStats;
 
 /**
  * Central place to convert entities to frontend-friendly DTOs (SessionView)
@@ -21,8 +21,14 @@ public final class Mappers {
     /**
      * Convert current game session and messages into a frontend-friendly snapshot (SessionView)
      * 
+     * @param session Game session entity
+     * @param messages List of narrative messages to display
+     * @param inventory Player's inventory items
+     * @param storeItems Available store items (if in shop)
+     * @param currentEnemy Current enemy being fought (null if not in combat)
+     * @return SessionView DTO ready for frontend
      */
-    public static SessionView toSessionView(GameSession session, List<String> messages, List<Item> inventory, List<SessionView.ItemView> storeItems){
+    public static SessionView toSessionView(GameSession session, List<String> messages, List<Item> inventory, List<SessionView.ItemView> storeItems, Enemy currentEnemy){
 
         SessionView view = new SessionView();
 
@@ -41,18 +47,15 @@ public final class Mappers {
         view.setLevel(session.getLevel());
         view.setCoins(session.getCoins());
 
-        //enemy info (can be null)
-        Enemy enemy = getEnemySafely(session);
-        if(enemy != null){
-            view.setEnemyName(enemy.getName());
-            view.setEnemyHp(safeInt(enemy.getHp()));
-            view.setEnemyDamage(safeInt(enemy.getDamage()));
-            //enemy stamina?
+        //enemy info (can be null if not in combat)
+        if(currentEnemy != null){
+            view.setEnemyName(currentEnemy.getName());
+            view.setEnemyHp(safeInt(currentEnemy.getHp()));
+            view.setEnemyDamage(safeInt(currentEnemy.getDamage()));
         } else {
             view.setEnemyName(null);
             view.setEnemyHp(null);
             view.setEnemyDamage(null);
-            //enemy stamina?
         }
 
         //inventory (list of entity -> list of DTO)
@@ -117,15 +120,6 @@ public final class Mappers {
 
 
     //helpers
-
-    //get enemy safely (may be null)
-    private static Enemy getEnemySafely(GameSession session) {
-        try {
-            return session.getCurrentEnemy();
-        } catch (Exception e) {
-            return null;
-        }
-    }
 
     //handle possible null Integer values
     private static int safeInt(Integer n){

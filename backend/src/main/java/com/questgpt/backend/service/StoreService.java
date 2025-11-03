@@ -104,8 +104,8 @@ public class StoreService {
         // Load player inventory
         List<Item> playerInventory = itemRepository.findByGameSession(session);
         
-        // Convert to SessionView
-        return Mappers.toSessionView(session, messages, playerInventory, storeInventory);
+        // Convert to SessionView (no enemy in shop phase)
+        return Mappers.toSessionView(session, messages, playerInventory, storeInventory, null);
     }
     
     /**
