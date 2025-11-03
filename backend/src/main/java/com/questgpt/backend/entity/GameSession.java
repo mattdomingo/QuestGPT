@@ -155,9 +155,9 @@ public class GameSession {
     
     // Build Type Enum
     public enum BuildType {
-        Heavy,    // High HP, High Damage, Slow
-        Light,    // Low HP, Low Damage, Fast
-        Balanced  // Moderate HP, Damage, and Speed
+        HEAVY,    // High HP, High Damage, Slow
+        LIGHT,    // Low HP, Low Damage, Fast
+        BALANCED  // Moderate HP, Damage, and Speed
     }
     
     // Game Phase Enum
@@ -177,7 +177,7 @@ public class GameSession {
      */
     private void initializeStats(BuildType type) {
         switch (type) {
-            case Heavy -> {
+            case HEAVY -> {
                 this.maxHp = 150;
                 this.currentHp = 150;
                 this.damage = 25;
@@ -185,7 +185,7 @@ public class GameSession {
                 this.currentStamina = 100;
                 this.maxStamina = 100;
             }
-            case Light -> {
+            case LIGHT -> {
                 this.maxHp = 80;
                 this.currentHp = 80;
                 this.damage = 15;
@@ -193,7 +193,7 @@ public class GameSession {
                 this.currentStamina = 100;
                 this.maxStamina = 100;
             }
-            case Balanced -> {
+            case BALANCED -> {
                 this.maxHp = 100;
                 this.currentHp = 100;
                 this.damage = 20;
