@@ -20,6 +20,8 @@ import com.questgpt.backend.repository.ItemStatsRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 import com.questgpt.backend.util.Mappers;
 
+//TODO: Implement store items in sessionview on store command
+
 /**
  * StoreService.java
  * 
