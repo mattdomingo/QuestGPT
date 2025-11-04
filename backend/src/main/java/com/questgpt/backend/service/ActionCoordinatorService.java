@@ -21,12 +21,16 @@
 package com.questgpt.backend.service;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.questgpt.backend.dto.FightCommand;
 import com.questgpt.backend.dto.SessionView;
+import com.questgpt.backend.dto.StoreCommand;
 import com.questgpt.backend.util.ActionParser;
 import com.questgpt.backend.util.ActionParser.ParsedAction;
 
@@ -61,11 +65,13 @@ public class ActionCoordinatorService {
         return switch (parsedAction.getIntent()) {
             case FIGHT -> {
                 logger.debug("Routing to FightService");
-                yield fightService.handleFightAction(sessionToken, userInput);
+                FightCommand fightCommand = parseFightCommand(userInput);
+                yield fightService.handleFightAction(sessionToken, fightCommand);
             }
             case SHOP -> {
                 logger.debug("Routing to StoreService");
-                yield storeService.handleStoreAction(sessionToken, userInput);
+                StoreCommand storeCommand = parseStoreCommand(userInput);
+                yield storeService.handleStoreAction(sessionToken, storeCommand);
             }
             case UNKNOWN -> {
                 logger.warn("Unknown action intent for input: '{}'", userInput);
@@ -87,6 +93,77 @@ public class ActionCoordinatorService {
             "Attack the enemy",
             "Visit the shop"
         );
+    }
+    
+    /**
+     * Parse natural language input into FightCommand
+     * TODO: Enhance with more sophisticated NLP or LLM integration
+     * 
+     * @param input Natural language input from player
+     * @return FightCommand with parsed action
+     */
+    private FightCommand parseFightCommand(String input) {
+        String normalized = input.toLowerCase().trim();
+        
+        // Check for specific fight actions
+        if (normalized.matches(".*(dodge|evade|avoid).*")) {
+            return new FightCommand(FightCommand.FightAction.DODGE, null);
+        } else if (normalized.matches(".*(rest|heal|recover|wait).*")) {
+            return new FightCommand(FightCommand.FightAction.REST, null);
+        } else if (normalized.matches(".*(switch|change|swap).*weapon.*")) {
+            // Try to extract weapon ID if present
+            Pattern weaponIdPattern = Pattern.compile("weapon\\s+(\\d+)");
+            Matcher matcher = weaponIdPattern.matcher(normalized);
+            Long weaponId = matcher.find() ? Long.parseLong(matcher.group(1)) : null;
+            return new FightCommand(FightCommand.FightAction.SWITCH_WEAPON, weaponId);
+        } else {
+            // Default to ATTACK for fight intent
+            return new FightCommand(FightCommand.FightAction.ATTACK, null);
+        }
+    }
+    
+    /**
+     * Parse natural language input into StoreCommand
+     * TODO: Enhance with more sophisticated NLP or LLM integration
+     * 
+     * @param input Natural language input from player
+     * @return StoreCommand with parsed action
+     */
+    private StoreCommand parseStoreCommand(String input) {
+        String normalized = input.toLowerCase().trim();
+        
+        // Check for specific store actions
+        if (normalized.matches(".*(list|show|display|available).*items?.*")) {
+            return new StoreCommand(StoreCommand.StoreAction.LIST, null);
+        } else if (normalized.matches(".*(my|show|view).*(inventory|items).*")) {
+            return new StoreCommand(StoreCommand.StoreAction.INVENTORY, null);
+        } else if (normalized.matches(".*(sell).*")) {
+            // Try to extract item ID if present
+            Long itemId = extractItemId(normalized);
+            return new StoreCommand(StoreCommand.StoreAction.SELL, itemId);
+        } else if (normalized.matches(".*(leave|exit|done|finish|goodbye).*")) {
+            return new StoreCommand(StoreCommand.StoreAction.DONE, null);
+        } else if (normalized.matches(".*(buy|purchase|get).*")) {
+            // Try to extract item ID if present
+            Long itemId = extractItemId(normalized);
+            return new StoreCommand(StoreCommand.StoreAction.BUY, itemId);
+        } else {
+            // Default to LIST for shop intent
+            return new StoreCommand(StoreCommand.StoreAction.LIST, null);
+        }
+    }
+    
+    /**
+     * Helper to extract item ID from natural language
+     * Looks for patterns like "item 5" or "id 3"
+     */
+    private Long extractItemId(String input) {
+        Pattern itemIdPattern = Pattern.compile("(?:item|id)\\s+(\\d+)");
+        Matcher matcher = itemIdPattern.matcher(input);
+        if (matcher.find()) {
+            return Long.parseLong(matcher.group(1));
+        }
+        return null;
     }
 }
 

@@ -1,5 +1,12 @@
 package com.questgpt.backend.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.questgpt.backend.dto.FightCommand;
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.BattleEvent;
@@ -11,12 +18,6 @@ import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.util.Mappers;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * FightService.java
@@ -61,10 +62,11 @@ public class FightService {
         
         // 2. Get current enemy or spawn new one
         // Check if there's an active enemy, if not create one
-        Enemy currentEnemy = session.getCurrentEnemy();
-        if (currentEnemy == null) {
-            currentEnemy = spawnEnemy(session);
-        }
+        List<Enemy> activeEnemies = enemyRepo.findByGameSession(session);
+        Enemy currentEnemy = activeEnemies.stream()
+            .filter(e -> e.getHp() > 0)
+            .findFirst()
+            .orElseGet(() -> spawnEnemy(session));
         
         // 3. Process action based on command type
         List<String> messages = new ArrayList<>();
@@ -111,7 +113,7 @@ public class FightService {
         
         // 7. Return updated SessionView
         List<Item> inventory = itemRepo.findByGameSession(session);
-        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>());
+        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
     }
     
     /**
