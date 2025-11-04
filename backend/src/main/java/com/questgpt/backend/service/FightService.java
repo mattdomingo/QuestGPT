@@ -1,37 +1,22 @@
-/**
- * FightService.java
- * 
- * Service layer for handling combat/fight actions.
- * Manages battle flow, enemy spawning, damage calculations, and battle event recording.
- * 
- * Primary Purpose:
- * - Process fight actions from player input
- * - Load or spawn enemies for combat
- * - Simulate battle mechanics (to be expanded by combat engineer)
- * - Record battle events in database
- * - Update player and enemy stats
- * - Return updated game state as SessionView
- * 
- * Current Implementation:
- * - Stub/framework for future combat system
- * - Basic battle simulation placeholder
- * - Proper data flow structure for expansion
- */
-
 package com.questgpt.backend.service;
-
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.questgpt.backend.dto.FightCommand;
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.BattleEvent;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.repository.BattleEventRepository;
 import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.repository.ItemRepository;
+import com.questgpt.backend.util.Mappers;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * FightService.java
@@ -58,17 +43,75 @@ public class FightService {
     }
     
     /**
-     * Handle a fight action from the player (simplified natural language version)
+     * Handle a fight action command from the player
      * 
-     * @param sessionToken Session token for authentication
-     * @param command Natural language command from player
+     * @param token Session token for authentication
+     * @param command Fight command (ATTACK, DODGE, REST, SWITCH_WEAPON)
      * @return SessionView with updated game state
      */
     @Transactional
-    public SessionView handleFightAction(String sessionToken, String command) {
-        // For now, implement simple battle simulation
-        // TODO: Combat engineer can expand this with detailed subroutines later
-        return simulateSimpleBattle(sessionToken, command);
+    public SessionView handleFightAction(String token, FightCommand command) {
+        // 1. Validate session and get GameSession
+        // Find session by token, throw exception if not found
+        Optional<GameSession> sessionOpt = sessionRepo.findBySessionToken(token);
+        if (sessionOpt.isEmpty()) {
+            throw new IllegalArgumentException("Invalid session token");
+        }
+        GameSession session = sessionOpt.get();
+        
+        // 2. Get current enemy or spawn new one
+        // Check if there's an active enemy, if not create one
+        Enemy currentEnemy = session.getCurrentEnemy();
+        if (currentEnemy == null) {
+            currentEnemy = spawnEnemy(session);
+        }
+        
+        // 3. Process action based on command type
+        List<String> messages = new ArrayList<>();
+        
+        // 4. Update player and enemy states based on action
+        processBattle(session, currentEnemy, command);
+        messages.add("You performed: " + command.getAction());
+        
+        // 5. Check for victory/defeat
+        boolean battleEnded = false;
+        boolean playerWon = false;
+        
+        if (currentEnemy.getHp() <= 0) {
+            // Player defeated the enemy
+            battleEnded = true;
+            playerWon = true;
+            messages.add("Victory! You defeated " + currentEnemy.getName());
+        } else if (session.getCurrentHp() <= 0) {
+            // Player was defeated
+            battleEnded = true;
+            playerWon = false;
+            messages.add("Defeat! You were defeated by " + currentEnemy.getName());
+            session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
+        } else {
+            // Battle continues
+            messages.add("Enemy HP: " + currentEnemy.getHp() + " | Your HP: " + session.getCurrentHp());
+        }
+        
+        // 6. Record battle event if battle concluded
+        if (battleEnded) {
+            // Calculate total damage dealt and taken during battle
+            int damageDealt = currentEnemy.getHp() <= 0 ? 100 : 50; // Placeholder calculation
+            int damageTaken = session.getMaxHp() - session.getCurrentHp();
+            recordBattle(session, currentEnemy, damageDealt, damageTaken, playerWon);
+            
+            if (playerWon) {
+                // Transition to reward phase after victory
+                session.setCurrentPhase(GameSession.GamePhase.REWARD);
+            }
+        }
+        
+        // Save updated session state
+        sessionRepo.save(session);
+        
+        // 7. Return updated SessionView
+        List<Item> inventory = itemRepo.findByGameSession(session);
+        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>());
     }
     
     /**
@@ -238,113 +281,9 @@ public class FightService {
         );
         
         // 4. Save and return BattleEvent
-        throw new UnsupportedOperationException("Battle recording not yet implemented");
-    }
-    
-    // ==================== SIMPLE BATTLE SIMULATION (TEMPORARY) ====================
-    // These methods provide a basic battle flow until the combat engineer implements
-    // the full system with detailed subroutines (attack/defend/flee/items)
-    
-    /**
-     * Simple battle simulation for natural language input
-     */
-    private SessionView simulateSimpleBattle(String sessionToken, String command) {
-        GameSession session = sessionRepo.findBySessionToken(sessionToken)
-            .orElseThrow(() -> new IllegalArgumentException("Invalid session token"));
-        
-        Enemy enemy = getOrSpawnEnemy(session);
-        BattleResult result = executeBattleTurn(session, enemy);
-        
-        // Apply results
-        session.setCurrentHp(result.playerHpAfter);
-        if (result.victory) {
-            session.setCoins(session.getCoins() + result.coinsEarned);
-            Integer currentDefeated = session.getEnemiesDefeated();
-            session.setEnemiesDefeated((currentDefeated != null ? currentDefeated : 0) + 1);
-            session.setCurrentPhase(GameSession.GamePhase.REWARD);
-        } else if (result.playerHpAfter <= 0) {
-            session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
-        } else {
-            session.setCurrentPhase(GameSession.GamePhase.FIGHT);
-        }
-        
-        enemy.setHp(result.enemyHpAfter);
-        enemyRepo.save(enemy);
+        // Persist battle record to database for history tracking
         sessionRepo.save(session);
-        
-        BattleEvent battleEvent = new BattleEvent(
-            session, enemy, result.damageDealt, result.damageTaken, 
-            result.victory, result.coinsEarned
-        );
-        battleRepo.save(battleEvent);
-        
-        java.util.List<com.questgpt.backend.entity.Item> inventory = itemRepo.findByGameSession(session);
-        java.util.List<String> messages = java.util.List.of(result.narrativeMessage);
-        
-        return com.questgpt.backend.util.Mappers.toSessionView(
-            session, messages, inventory, java.util.Collections.emptyList(), enemy
-        );
-    }
-    
-    private Enemy getOrSpawnEnemy(GameSession session) {
-        java.util.List<Enemy> enemies = enemyRepo.findByGameSession(session);
-        return enemies.stream()
-            .filter(e -> e.getHp() > 0)
-            .findFirst()
-            .orElseGet(() -> spawnNewEnemy(session));
-    }
-    
-    private Enemy spawnNewEnemy(GameSession session) {
-        Enemy enemy = new Enemy();
-        enemy.setName("Goblin Scout");
-        enemy.setHp(50);
-        enemy.setStamina(50);
-        enemy.setDamage(10);
-        enemy.setSpeed(8);
-        enemy.setCoins(20);
-        enemy.setGameSession(session);
-        return enemyRepo.save(enemy);
-    }
-    
-    private BattleResult executeBattleTurn(GameSession session, Enemy enemy) {
-        BattleResult result = new BattleResult();
-        
-        int playerDamage = session.getDamage();
-        int enemyDamage = enemy.getDamage();
-        int enemyHpAfter = Math.max(0, enemy.getHp() - playerDamage);
-        int playerHpAfter = session.getCurrentHp();
-        
-        if (enemyHpAfter > 0) {
-            playerHpAfter = Math.max(0, playerHpAfter - enemyDamage);
-            result.narrativeMessage = String.format(
-                "You strike %s for %d damage! %s retaliates for %d damage!",
-                enemy.getName(), playerDamage, enemy.getName(), enemyDamage
-            );
-        } else {
-            result.narrativeMessage = String.format(
-                "You strike %s for %d damage and defeat them! You earned %d coins.",
-                enemy.getName(), playerDamage, enemy.getCoins()
-            );
-        }
-        
-        result.playerHpAfter = playerHpAfter;
-        result.enemyHpAfter = enemyHpAfter;
-        result.damageDealt = playerDamage;
-        result.damageTaken = enemyDamage;
-        result.victory = enemyHpAfter <= 0;
-        result.coinsEarned = result.victory ? enemy.getCoins() : 0;
-        
-        return result;
-    }
-    
-    private static class BattleResult {
-        int playerHpAfter;
-        int enemyHpAfter;
-        int damageDealt;
-        int damageTaken;
-        boolean victory;
-        int coinsEarned;
-        String narrativeMessage;
+        return battleRepo.save(battleEvent);
     }
 }
 
