@@ -14,7 +14,9 @@ import com.questgpt.backend.util.Mappers;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * FightService.java
@@ -49,15 +51,67 @@ public class FightService {
      */
     @Transactional
     public SessionView handleFightAction(String token, FightCommand command) {
-        // TODO: Implement fight action handling
         // 1. Validate session and get GameSession
+        // Find session by token, throw exception if not found
+        Optional<GameSession> sessionOpt = sessionRepo.findBySessionToken(token);
+        if (sessionOpt.isEmpty()) {
+            throw new IllegalArgumentException("Invalid session token");
+        }
+        GameSession session = sessionOpt.get();
+        
         // 2. Get current enemy or spawn new one
+        // Check if there's an active enemy, if not create one
+        Enemy currentEnemy = session.getCurrentEnemy();
+        if (currentEnemy == null) {
+            currentEnemy = spawnEnemy(session);
+        }
+        
         // 3. Process action based on command type
-        // 4. Update player and enemy states
+        List<String> messages = new ArrayList<>();
+        
+        // 4. Update player and enemy states based on action
+        processBattle(session, currentEnemy, command);
+        messages.add("You performed: " + command.getAction());
+        
         // 5. Check for victory/defeat
+        boolean battleEnded = false;
+        boolean playerWon = false;
+        
+        if (currentEnemy.getHp() <= 0) {
+            // Player defeated the enemy
+            battleEnded = true;
+            playerWon = true;
+            messages.add("Victory! You defeated " + currentEnemy.getName());
+        } else if (session.getCurrentHp() <= 0) {
+            // Player was defeated
+            battleEnded = true;
+            playerWon = false;
+            messages.add("Defeat! You were defeated by " + currentEnemy.getName());
+            session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
+        } else {
+            // Battle continues
+            messages.add("Enemy HP: " + currentEnemy.getHp() + " | Your HP: " + session.getCurrentHp());
+        }
+        
         // 6. Record battle event if battle concluded
+        if (battleEnded) {
+            // Calculate total damage dealt and taken during battle
+            int damageDealt = currentEnemy.getHp() <= 0 ? 100 : 50; // Placeholder calculation
+            int damageTaken = session.getMaxHp() - session.getCurrentHp();
+            recordBattle(session, currentEnemy, damageDealt, damageTaken, playerWon);
+            
+            if (playerWon) {
+                // Transition to reward phase after victory
+                session.setCurrentPhase(GameSession.GamePhase.REWARD);
+            }
+        }
+        
+        // Save updated session state
+        sessionRepo.save(session);
+        
         // 7. Return updated SessionView
-        throw new UnsupportedOperationException("Fight workflow not yet implemented");
+        List<Item> inventory = itemRepo.findByGameSession(session);
+        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>());
     }
     
     /**
@@ -68,11 +122,27 @@ public class FightService {
      */
     @Transactional
     public Enemy spawnEnemy(GameSession session) {
-        // TODO: Implement enemy spawning logic
         // 1. Generate enemy stats based on player level
+        // Scale enemy difficulty with player progression
+        int playerLevel = session.getLevel();
+        
+        // Base stats scale with level
+        int enemyHp = 50 + (playerLevel * 10); // HP increases by 10 per level
+        int enemyDamage = 10 + (playerLevel * 2); // Damage increases by 2 per level
+        int enemySpeed = 8 + (playerLevel * 1); // Speed increases by 1 per level
+        int enemyStamina = 100; // Fixed stamina for now
+        int coinReward = 20 + (playerLevel * 5); // Coin reward scales with level
+        
+        // Simple enemy name based on level
+        String enemyName = "Level " + playerLevel + " Monster";
+        
         // 2. Create Enemy entity linked to session
+        // This enemy belongs to this specific game session
+        Enemy enemy = new Enemy(enemyName, enemyHp, enemyStamina, enemyDamage, enemySpeed, coinReward, session);
+        
         // 3. Save and return enemy
-        throw new UnsupportedOperationException("Enemy spawning not yet implemented");
+        // Persist to database so it can be referenced later
+        return enemyRepo.save(enemy);
     }
     
     /**
@@ -84,12 +154,86 @@ public class FightService {
      */
     @Transactional
     public void processBattle(GameSession session, Enemy enemy, FightCommand command) {
-        // TODO: Implement battle processing
         // 1. Execute player action (attack, dodge, rest, etc.)
-        // 2. Enemy takes turn
+        switch (command.getAction()) {
+            case ATTACK:
+                // Player attacks enemy
+                // Check if player has enough stamina (attacks cost 10 stamina)
+                if (session.getCurrentStamina() >= 10) {
+                    // Deal damage to enemy based on player's damage stat
+                    int damageDealt = session.getDamage();
+                    enemy.setHp(enemy.getHp() - damageDealt);
+                    
+                    // Consume stamina for attack
+                    session.setCurrentStamina(session.getCurrentStamina() - 10);
+                } else {
+                    // Not enough stamina - attack fails
+                    // Player still loses turn but no damage is dealt
+                }
+                break;
+                
+            case DODGE:
+                // Player attempts to dodge next attack
+                // Dodging costs stamina but reduces damage taken
+                if (session.getCurrentStamina() >= 5) {
+                    session.setCurrentStamina(session.getCurrentStamina() - 5);
+                    // Reduce incoming damage by 50% (handled in enemy turn)
+                }
+                break;
+                
+            case REST:
+                // Player rests to recover stamina and small HP
+                // Recover 20 stamina (don't exceed max)
+                int newStamina = Math.min(session.getCurrentStamina() + 20, session.getMaxStamina());
+                session.setCurrentStamina(newStamina);
+                
+                // Recover 5 HP (don't exceed max)
+                int newHp = Math.min(session.getCurrentHp() + 5, session.getMaxHp());
+                session.setCurrentHp(newHp);
+                break;
+                
+            case SWITCH_WEAPON:
+                // Player switches to different weapon
+                // TODO: Implement weapon switching once equipment system is ready
+                // For now, this is a placeholder action
+                break;
+        }
+        
+        // 2. Enemy takes turn (if still alive)
+        if (enemy.getHp() > 0) {
+            // Check if enemy has stamina to attack
+            if (enemy.getStamina() >= 10) {
+                // Enemy attacks player
+                int enemyDamage = enemy.getDamage();
+                
+                // Reduce damage if player dodged
+                if (command.getAction() == FightCommand.FightAction.DODGE) {
+                    enemyDamage = enemyDamage / 2; // 50% damage reduction
+                }
+                
+                // Apply damage to player
+                session.setCurrentHp(session.getCurrentHp() - enemyDamage);
+                
+                // Enemy consumes stamina
+                enemy.setStamina(enemy.getStamina() - 10);
+            } else {
+                // Enemy rests to recover stamina
+                enemy.setStamina(Math.min(enemy.getStamina() + 15, 100));
+            }
+        }
+        
         // 3. Update HP/stamina for both
-        // 4. Check for victory/defeat conditions
-        throw new UnsupportedOperationException("Battle processing not yet implemented");
+        // Ensure HP doesn't go below 0
+        if (session.getCurrentHp() < 0) {
+            session.setCurrentHp(0);
+        }
+        if (enemy.getHp() < 0) {
+            enemy.setHp(0);
+        }
+        
+        // Save updated states
+        enemyRepo.save(enemy);
+        sessionRepo.save(session);
     }
     
     /**
@@ -105,12 +249,41 @@ public class FightService {
     @Transactional
     public BattleEvent recordBattle(GameSession session, Enemy enemy, 
                                    int damageDealt, int damageTaken, boolean victory) {
-        // TODO: Implement battle recording
         // 1. Create BattleEvent with all stats
+        // This records the battle for history/statistics
+        
         // 2. Calculate coins earned
+        // Player gets coins only if they won
+        int coinsEarned = victory ? enemy.getCoins() : 0;
+        
         // 3. Update session stats (enemies_defeated, coins)
+        if (victory) {
+            // Increment enemies defeated counter
+            session.setEnemiesDefeated(session.getEnemiesDefeated() + 1);
+            
+            // Award coins to player
+            session.setCoins(session.getCoins() + coinsEarned);
+            
+            // Check if player should level up (every 3 enemies)
+            if (session.getEnemiesDefeated() % 3 == 0) {
+                session.setLevel(session.getLevel() + 1);
+            }
+        }
+        
+        // Create battle event record
+        BattleEvent battleEvent = new BattleEvent(
+            session,
+            enemy,
+            damageDealt,
+            damageTaken,
+            victory,
+            coinsEarned
+        );
+        
         // 4. Save and return BattleEvent
-        throw new UnsupportedOperationException("Battle recording not yet implemented");
+        // Persist battle record to database for history tracking
+        sessionRepo.save(session);
+        return battleRepo.save(battleEvent);
     }
 }
 

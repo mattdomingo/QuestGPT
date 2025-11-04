@@ -14,7 +14,10 @@ import com.questgpt.backend.util.Mappers;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * StoreService.java
@@ -49,13 +52,89 @@ public class StoreService {
      */
     @Transactional
     public SessionView handleStoreAction(String token, StoreCommand command) {
-        // TODO: Implement store action handling
         // 1. Validate session and get GameSession
+        // Find session by token, throw exception if not found
+        Optional<GameSession> sessionOpt = sessionRepo.findBySessionToken(token);
+        if (sessionOpt.isEmpty()) {
+            throw new IllegalArgumentException("Invalid session token");
+        }
+        GameSession session = sessionOpt.get();
+        
         // 2. Get or create current ShopEvent
+        // Find most recent shop visit or create new one
+        List<ShopEvent> recentShops = shopRepo.findByGameSessionOrderByVisitTimeDesc(session);
+        ShopEvent currentShop;
+        if (recentShops.isEmpty()) {
+            // First time visiting shop - create new shop event
+            currentShop = new ShopEvent(session, "Mysterious Merchant", 
+                "A hooded figure with rare items", "Cloaked in shadows", 
+                "Mysterious but fair", "General");
+            currentShop = shopRepo.save(currentShop);
+        } else {
+            // Use most recent shop visit
+            currentShop = recentShops.get(0);
+        }
+        
         // 3. Process action based on command type
-        // 4. Update session state and coins
-        // 5. Return SessionView with store items
-        throw new UnsupportedOperationException("Store workflow not yet implemented");
+        List<String> messages = new ArrayList<>();
+        List<SessionView.ItemView> storeItems = new ArrayList<>();
+        
+        switch (command.getAction()) {
+            case LIST:
+                // Show available items in store
+                List<ItemStats> availableItems = generateStoreInventory(session.getLevel());
+                storeItems = availableItems.stream()
+                    .map(Mappers::fromItemStatsEntity)
+                    .collect(Collectors.toList());
+                messages.add("Welcome to the shop! Here are items available for purchase:");
+                break;
+                
+            case INVENTORY:
+                // Show player's current inventory
+                messages.add("Here is your current inventory:");
+                break;
+                
+            case BUY:
+                // Purchase an item
+                if (command.getItemId() == null) {
+                    messages.add("Error: No item ID provided");
+                } else {
+                    try {
+                        Item purchasedItem = buyItem(session, command.getItemId(), currentShop);
+                        messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
+                    } catch (IllegalArgumentException e) {
+                        messages.add("Error: " + e.getMessage());
+                    }
+                }
+                break;
+                
+            case SELL:
+                // Sell an item from inventory
+                if (command.getItemId() == null) {
+                    messages.add("Error: No item ID provided");
+                } else {
+                    try {
+                        sellItem(session, command.getItemId());
+                        messages.add("Item sold successfully");
+                    } catch (IllegalArgumentException e) {
+                        messages.add("Error: " + e.getMessage());
+                    }
+                }
+                break;
+                
+            case DONE:
+                // Exit shop and transition to next phase
+                messages.add("Thank you for visiting! Good luck on your journey.");
+                session.setCurrentPhase(GameSession.GamePhase.STORY);
+                sessionRepo.save(session);
+                break;
+        }
+        
+        // 4. Get player's current inventory
+        List<Item> playerInventory = itemRepo.findByGameSession(session);
+        
+        // 5. Return SessionView with store items and messages
+        return Mappers.toSessionView(session, messages, playerInventory, storeItems);
     }
     
     /**
@@ -66,11 +145,22 @@ public class StoreService {
      * @return List of ItemStats templates available for purchase
      */
     public List<ItemStats> generateStoreInventory(int playerLevel) {
-        // TODO: Implement store inventory generation
         // 1. Query ItemStats for appropriate level range
-        // 2. Or generate new ItemStats via LLM
+        // Look for items within +/- 2 levels of player's current level
+        List<ItemStats> levelAppropriateItems = itemStatsRepo.findByLevelGenerated(playerLevel);
+        
+        // 2. If no items exist for this level, return empty list
+        // In future implementation, this would trigger LLM generation
+        if (levelAppropriateItems.isEmpty()) {
+            // For now, return all available items (placeholder until LLM integration)
+            return itemStatsRepo.findAll();
+        }
+        
         // 3. Return list of available items
-        throw new UnsupportedOperationException("Store inventory generation not yet implemented");
+        // Limit to 5 items to avoid overwhelming the player
+        return levelAppropriateItems.stream()
+            .limit(5)
+            .collect(Collectors.toList());
     }
     
     /**
@@ -83,14 +173,38 @@ public class StoreService {
      */
     @Transactional
     public Item buyItem(GameSession session, Long itemStatsId, ShopEvent currentShop) {
-        // TODO: Implement item purchase
         // 1. Get ItemStats by ID
+        // This is the template/blueprint for the item
+        Optional<ItemStats> statsOpt = itemStatsRepo.findById(itemStatsId);
+        if (statsOpt.isEmpty()) {
+            throw new IllegalArgumentException("Item not found");
+        }
+        ItemStats stats = statsOpt.get();
+        
         // 2. Check if player has enough coins
+        // Compare player's coins to item's base cost
+        if (session.getCoins() < stats.getBaseCost()) {
+            throw new IllegalArgumentException("Not enough coins. Need " + stats.getBaseCost() + " but have " + session.getCoins());
+        }
+        
         // 3. Create Item instance linked to session and ItemStats
+        // This creates a new owned item in player's inventory
+        Item newItem = new Item(session, stats, stats.getBaseCost());
+        newItem.setShopEvent(currentShop);
+        newItem = itemRepo.save(newItem);
+        
         // 4. Deduct coins from session
+        // Subtract the cost from player's total coins
+        session.setCoins(session.getCoins() - stats.getBaseCost());
+        
         // 5. Update ShopEvent coins_spent
-        // 6. Save and return Item
-        throw new UnsupportedOperationException("Item purchase not yet implemented");
+        // Track total amount spent in this shop visit
+        currentShop.setCoinsSpent(currentShop.getCoinsSpent() + stats.getBaseCost());
+        shopRepo.save(currentShop);
+        sessionRepo.save(session);
+        
+        // 6. Return the newly purchased item
+        return newItem;
     }
     
     /**
@@ -101,12 +215,31 @@ public class StoreService {
      */
     @Transactional
     public void sellItem(GameSession session, Long itemId) {
-        // TODO: Implement item selling
         // 1. Get Item by ID and verify ownership
+        // Ensure the item exists and belongs to this player
+        Optional<Item> itemOpt = itemRepo.findById(itemId);
+        if (itemOpt.isEmpty()) {
+            throw new IllegalArgumentException("Item not found");
+        }
+        Item item = itemOpt.get();
+        
+        // Verify the item belongs to this session
+        if (!item.getGameSession().getId().equals(session.getId())) {
+            throw new IllegalArgumentException("Item does not belong to this player");
+        }
+        
         // 2. Calculate sell price (typically half of purchase price)
+        // Players get back 50% of what they paid
+        int sellPrice = item.getPricePaid() / 2;
+        
         // 3. Add coins to session
+        // Give player the sell price
+        session.setCoins(session.getCoins() + sellPrice);
+        sessionRepo.save(session);
+        
         // 4. Delete Item from inventory
-        throw new UnsupportedOperationException("Item selling not yet implemented");
+        // Remove the item permanently from database
+        itemRepo.delete(item);
     }
 }
 
