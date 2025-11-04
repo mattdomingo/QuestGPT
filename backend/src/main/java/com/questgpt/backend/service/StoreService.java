@@ -182,4 +182,88 @@ public class StoreService {
         
         return items;
     }
+    
+    /**
+     * Purchase an item from the store (STUB implementation)
+     * TODO: Shop engineer should expand with LLM integration and advanced features
+     * 
+     * @param session The game session
+     * @param itemStatsId The ID of the ItemStats template to purchase
+     * @param shopEvent The shop event where purchase is happening
+     * @return Purchased Item entity
+     */
+    @Transactional
+    public Item buyItem(GameSession session, Long itemStatsId, ShopEvent shopEvent) {
+        // 1. Load item stats template
+        Optional<ItemStats> itemStatsOpt = itemStatsRepository.findById(itemStatsId);
+        if (itemStatsOpt.isEmpty()) {
+            throw new IllegalArgumentException("Item not found");
+        }
+        
+        ItemStats itemStats = itemStatsOpt.get();
+        int cost = itemStats.getBaseCost();
+        
+        // 2. Check if player has enough coins
+        if (session.getCoins() < cost) {
+            throw new IllegalArgumentException("Not enough coins to purchase this item");
+        }
+        
+        // 3. Deduct coins from player
+        session.setCoins(session.getCoins() - cost);
+        sessionRepository.save(session);
+        
+        // 4. Create and save item instance linked to player
+        Item item = new Item();
+        item.setGameSession(session);
+        item.setItemStats(itemStats);
+        item.setPricePaid(cost);
+        item = itemRepository.save(item);
+        
+        // 5. Update shop event coins spent
+        if (shopEvent != null) {
+            shopEvent.setCoinsSpent(shopEvent.getCoinsSpent() + cost);
+            shopEventRepository.save(shopEvent);
+        }
+        
+        logger.info("Player {} purchased {} for {} coins", 
+            session.getPlayerName(), itemStats.getItemName(), cost);
+        
+        return item;
+    }
+    
+    /**
+     * Sell an item from inventory (STUB implementation)
+     * TODO: Shop engineer should expand with dynamic pricing
+     * 
+     * @param session The game session
+     * @param itemId The ID of the Item to sell
+     */
+    @Transactional
+    public void sellItem(GameSession session, Long itemId) {
+        // 1. Load item from inventory
+        Optional<Item> itemOpt = itemRepository.findById(itemId);
+        if (itemOpt.isEmpty()) {
+            throw new IllegalArgumentException("Item not found");
+        }
+        
+        Item item = itemOpt.get();
+        
+        // 2. Verify item belongs to this player
+        if (!item.getGameSession().getId().equals(session.getId())) {
+            throw new IllegalArgumentException("Item does not belong to this player");
+        }
+        
+        // 3. Calculate sell price (50% of purchase price)
+        int sellPrice = item.getPricePaid() / 2;
+        
+        // 4. Refund coins to player
+        session.setCoins(session.getCoins() + sellPrice);
+        sessionRepository.save(session);
+        
+        // 5. Remove item from inventory
+        itemRepository.delete(item);
+        
+        logger.info("Player {} sold {} for {} coins", 
+            session.getPlayerName(), item.getItemStats().getItemName(), sellPrice);
+    }
 }

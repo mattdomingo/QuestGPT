@@ -47,7 +47,7 @@ class StoreServiceTest {
         testSession = new GameSession();
         testSession.setSessionToken("test-token-456");
         testSession.setPlayerName("Test Shopper");
-        testSession.setBuildType(GameSession.BuildType.Balanced);
+        testSession.setBuildType(GameSession.BuildType.BALANCED);
         testSession.setLevel(1);
         testSession.setCoins(100);
         testSession.setCurrentHp(100);
