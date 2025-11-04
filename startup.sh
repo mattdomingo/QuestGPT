@@ -17,10 +17,12 @@ NC='\033[0m' # No Color
 BACKEND_PORT=8080
 FRONTEND_PORT=3000
 DB_PORT=3306
+OLLAMA_PORT=11434
 SSH_TUNNEL_PORT=3306
 
 # Process IDs for cleanup
-SSH_PID=""
+SSH_DB_PID=""
+SSH_OLLAMA_PID=""
 BACKEND_PID=""
 FRONTEND_PID=""
 
@@ -53,12 +55,20 @@ show_usage() {
     echo "  --help              Show this help message"
     echo ""
     echo "Examples:"
-    echo "  $0                                    # Auto-detect mode"
-    echo "  $0 --mode local                       # Force local Docker mode"
-    echo "  $0 --mode vm --host vm12.cs.edu --user netid  # VM mode with SSH tunnel"
+    echo "  $0                                              # Auto-detect mode"
+    echo "  $0 --mode local --host vm12.cs.wisc.edu --user yournetid  # Local DB + VM LLM"
+    echo "  $0 --mode vm --host vm12.cs.wisc.edu --user yournetid     # VM DB + VM LLM"
     echo ""
-    echo "Local mode: Uses Docker Compose for database"
-    echo "VM mode: Creates SSH tunnel to VM database"
+    echo "Local mode:"
+    echo "  - Uses Docker Compose for local database"
+    echo "  - Creates SSH tunnel to VM for OLLAMA/LLM (port 11434)"
+    echo "  - You will be prompted for your VM password once"
+    echo ""
+    echo "VM mode:"
+    echo "  - Creates SSH tunnels to VM database (port 3306) and OLLAMA (port 11434)"
+    echo "  - You will be prompted for your VM password twice"
+    echo "  - Tunnels remain open while services run"
+    echo "  - Use Ctrl+C to stop all services and close tunnels"
 }
 
 # Function to cleanup processes on exit
@@ -75,9 +85,14 @@ cleanup() {
         kill $BACKEND_PID 2>/dev/null || true
     fi
     
-    if [ ! -z "$SSH_PID" ]; then
-        print_status "Stopping SSH tunnel (PID: $SSH_PID)"
-        kill $SSH_PID 2>/dev/null || true
+    if [ ! -z "$SSH_DB_PID" ]; then
+        print_status "Stopping database SSH tunnel (PID: $SSH_DB_PID)"
+        kill $SSH_DB_PID 2>/dev/null || true
+    fi
+    
+    if [ ! -z "$SSH_OLLAMA_PID" ]; then
+        print_status "Stopping OLLAMA SSH tunnel (PID: $SSH_OLLAMA_PID)"
+        kill $SSH_OLLAMA_PID 2>/dev/null || true
     fi
     
     # Kill any processes on our ports
@@ -93,19 +108,21 @@ cleanup() {
 cleanup_previous_runs() {
     print_status "Cleaning up from previous runs..."
     
-    # Kill any existing SSH tunnels
+    # Kill any existing SSH tunnels (database and OLLAMA)
     print_status "Stopping existing SSH tunnels..."
     pkill -f "ssh.*-L.*3306" 2>/dev/null || true
     pkill -f "ssh.*-L.*3307" 2>/dev/null || true
     pkill -f "ssh.*-L.*3308" 2>/dev/null || true
+    pkill -f "ssh.*-L.*11434" 2>/dev/null || true
     
     # Kill any processes on our main ports
-    print_status "Killing processes on ports $BACKEND_PORT, $FRONTEND_PORT, and common DB ports..."
+    print_status "Killing processes on ports $BACKEND_PORT, $FRONTEND_PORT, DB ports, and OLLAMA port..."
     lsof -ti:$BACKEND_PORT | xargs kill 2>/dev/null || true
     lsof -ti:$FRONTEND_PORT | xargs kill 2>/dev/null || true
     lsof -ti:3306 | xargs kill 2>/dev/null || true
     lsof -ti:3307 | xargs kill 2>/dev/null || true
     lsof -ti:3308 | xargs kill 2>/dev/null || true
+    lsof -ti:11434 | xargs kill 2>/dev/null || true
     
     # Kill any existing Gradle/Java processes for this project
     print_status "Stopping existing backend processes..."
@@ -194,35 +211,135 @@ start_local_database() {
     print_success "Local database is ready"
 }
 
-# Function to create SSH tunnel
-create_ssh_tunnel() {
+# Function to create OLLAMA SSH tunnel only
+create_ollama_tunnel() {
     local host=$1
     local user=$2
-    local local_port=$3
     
-    print_status "Creating SSH tunnel to $user@$host..."
+    print_status "Creating SSH tunnel to OLLAMA on $user@$host..."
+    echo ""
+    print_warning "You will be prompted for your VM password"
+    echo ""
     
-    # Check if SSH tunnel already exists
-    if check_port $local_port; then
-        print_warning "Port $local_port is already in use. Attempting to kill existing process..."
-        lsof -ti:$local_port | xargs kill 2>/dev/null || true
+    # Check if port is already in use
+    if check_port $OLLAMA_PORT; then
+        print_warning "Port $OLLAMA_PORT (OLLAMA) is already in use. Attempting to kill existing process..."
+        lsof -ti:$OLLAMA_PORT | xargs kill 2>/dev/null || true
         sleep 2
     fi
     
-    # Create SSH tunnel in background
-    ssh -f -N -L 127.0.0.1:$local_port:127.0.0.1:3306 $user@$host
-    SSH_PID=$!
+    # Create OLLAMA SSH tunnel in background (will prompt for password)
+    print_status "Creating OLLAMA tunnel on port $OLLAMA_PORT..."
+    echo -e "${YELLOW}>>> Enter your VM password for OLLAMA tunnel:${NC}"
+    ssh -f -N -L $OLLAMA_PORT:localhost:11434 $user@$host
     
     # Wait a moment for tunnel to establish
     sleep 3
     
-    # Verify tunnel is working
-    if check_port $local_port; then
-        print_success "SSH tunnel established (PID: $SSH_PID)"
+    # Get the PID of the SSH process for OLLAMA tunnel
+    SSH_OLLAMA_PID=$(ps aux | grep "[s]sh.*-L.*$OLLAMA_PORT" | awk '{print $2}' | head -1)
+    
+    # Verify OLLAMA tunnel is working
+    if check_port $OLLAMA_PORT; then
+        print_success "OLLAMA SSH tunnel established on port $OLLAMA_PORT (PID: $SSH_OLLAMA_PID)"
+        
+        # Test OLLAMA connectivity
+        print_status "Testing OLLAMA connection..."
+        if curl -s --max-time 5 http://localhost:11434/api/tags >/dev/null 2>&1; then
+            print_success "OLLAMA is accessible and responding"
+        else
+            print_warning "OLLAMA tunnel created but service may not be responding"
+            print_warning "LLM features will use fallback descriptions"
+        fi
     else
-        print_error "Failed to establish SSH tunnel"
+        print_warning "Failed to establish OLLAMA SSH tunnel"
+        print_warning "LLM features will use fallback descriptions"
+        # Don't exit - OLLAMA is optional
+    fi
+    
+    echo ""
+    print_success "OLLAMA SSH tunnel established!"
+    echo ""
+}
+
+# Function to create SSH tunnels for database and OLLAMA
+create_ssh_tunnels() {
+    local host=$1
+    local user=$2
+    local db_local_port=$3
+    
+    print_status "Creating SSH tunnels to $user@$host..."
+    echo ""
+    print_warning "You will be prompted for your VM password twice (once for each tunnel)"
+    echo ""
+    
+    # Check if ports are already in use
+    if check_port $db_local_port; then
+        print_warning "Port $db_local_port (database) is already in use. Attempting to kill existing process..."
+        lsof -ti:$db_local_port | xargs kill 2>/dev/null || true
+        sleep 2
+    fi
+    
+    if check_port $OLLAMA_PORT; then
+        print_warning "Port $OLLAMA_PORT (OLLAMA) is already in use. Attempting to kill existing process..."
+        lsof -ti:$OLLAMA_PORT | xargs kill 2>/dev/null || true
+        sleep 2
+    fi
+    
+    # Create database SSH tunnel in background (will prompt for password)
+    print_status "Creating database tunnel on port $db_local_port..."
+    echo -e "${YELLOW}>>> Enter your VM password for DATABASE tunnel:${NC}"
+    ssh -f -N -L 127.0.0.1:$db_local_port:127.0.0.1:3306 $user@$host
+    
+    # Wait a moment for tunnel to establish
+    sleep 3
+    
+    # Get the PID of the SSH process for database tunnel
+    SSH_DB_PID=$(ps aux | grep "[s]sh.*-L.*127.0.0.1:$db_local_port" | awk '{print $2}' | head -1)
+    
+    # Verify database tunnel is working
+    if check_port $db_local_port; then
+        print_success "Database SSH tunnel established on port $db_local_port (PID: $SSH_DB_PID)"
+    else
+        print_error "Failed to establish database SSH tunnel"
+        print_error "Please check your credentials and VM connectivity"
         exit 1
     fi
+    
+    echo ""
+    # Create OLLAMA SSH tunnel in background (will prompt for password)
+    print_status "Creating OLLAMA tunnel on port $OLLAMA_PORT..."
+    echo -e "${YELLOW}>>> Enter your VM password for OLLAMA tunnel:${NC}"
+    ssh -f -N -L $OLLAMA_PORT:localhost:11434 $user@$host
+    
+    # Wait a moment for tunnel to establish
+    sleep 3
+    
+    # Get the PID of the SSH process for OLLAMA tunnel
+    SSH_OLLAMA_PID=$(ps aux | grep "[s]sh.*-L.*$OLLAMA_PORT" | awk '{print $2}' | head -1)
+    
+    # Verify OLLAMA tunnel is working
+    if check_port $OLLAMA_PORT; then
+        print_success "OLLAMA SSH tunnel established on port $OLLAMA_PORT (PID: $SSH_OLLAMA_PID)"
+        
+        # Test OLLAMA connectivity
+        print_status "Testing OLLAMA connection..."
+        if curl -s --max-time 5 http://localhost:11434/api/tags >/dev/null 2>&1; then
+            print_success "OLLAMA is accessible and responding"
+        else
+            print_warning "OLLAMA tunnel created but service may not be responding"
+            print_warning "LLM features will use fallback descriptions"
+        fi
+    else
+        print_warning "Failed to establish OLLAMA SSH tunnel"
+        print_warning "LLM features will use fallback descriptions"
+        # Don't exit - OLLAMA is optional
+    fi
+    
+    echo ""
+    print_success "SSH tunnels established successfully!"
+    print_status "Keep this terminal open. Press Ctrl+C to stop all services and close tunnels."
+    echo ""
 }
 
 # Function to start backend
@@ -344,10 +461,10 @@ if [ "$MODE" != "local" ] && [ "$MODE" != "vm" ]; then
     exit 1
 fi
 
-# Validate VM mode requirements
-if [ "$MODE" = "vm" ]; then
+# Validate host/user requirements (needed for both local and VM modes for LLM access)
+if [ "$MODE" = "vm" ] || [ "$MODE" = "local" ]; then
     if [ -z "$VM_HOST" ] || [ -z "$VM_USER" ]; then
-        print_error "VM mode requires --host and --user parameters"
+        print_error "Both local and VM modes require --host and --user parameters to access OLLAMA/LLM"
         echo ""
         show_usage
         exit 1
@@ -380,15 +497,17 @@ if check_port $FRONTEND_PORT; then
     print_warning "Port $FRONTEND_PORT is still in use after cleanup"
 fi
 
-# Start database based on mode
+# Start database and create tunnels based on mode
 if [ "$MODE" = "local" ]; then
+    # Local mode: Local Docker DB + OLLAMA tunnel to VM
     start_local_database
+    create_ollama_tunnel "$VM_HOST" "$VM_USER"
+    start_backend "dev"
 else
-    create_ssh_tunnel "$VM_HOST" "$VM_USER" "$LOCAL_PORT"
+    # VM mode: Both DB and OLLAMA tunnels to VM
+    create_ssh_tunnels "$VM_HOST" "$VM_USER" "$LOCAL_PORT"
+    start_backend "vm"
 fi
-
-# Start backend
-start_backend "$MODE"
 
 # Start frontend
 start_frontend
