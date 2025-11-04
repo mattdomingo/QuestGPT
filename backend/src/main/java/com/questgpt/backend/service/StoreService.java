@@ -19,6 +19,7 @@ import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.repository.ItemStatsRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 import com.questgpt.backend.util.Mappers;
+import com.questgpt.backend.util.NpcNameGenerator;
 
 //TODO: Implement store items in sessionview on store command
 
@@ -27,6 +28,7 @@ import com.questgpt.backend.util.Mappers;
  * 
  * Service layer for handling shop/store workflows
  * Manages store inventory generation, buying, and selling items
+ * Integrates with LLM service to generate dynamic NPC descriptions
  */
 @Service
 public class StoreService {
@@ -35,15 +37,18 @@ public class StoreService {
     private final ItemStatsRepository itemStatsRepo;
     private final ItemRepository itemRepo;
     private final ShopEventRepository shopRepo;
+    private final LlmService llmService;
     
     public StoreService(GameSessionRepository sessionRepo,
                        ItemStatsRepository itemStatsRepo,
                        ItemRepository itemRepo,
-                       ShopEventRepository shopRepo) {
+                       ShopEventRepository shopRepo,
+                       LlmService llmService) {
         this.sessionRepo = sessionRepo;
         this.itemStatsRepo = itemStatsRepo;
         this.itemRepo = itemRepo;
         this.shopRepo = shopRepo;
+        this.llmService = llmService;
     }
     
     /**
@@ -63,20 +68,14 @@ public class StoreService {
         }
         GameSession session = sessionOpt.get();
         
-        // 2. Get or create current ShopEvent
-        // Find most recent shop visit or create new one
-        List<ShopEvent> recentShops = shopRepo.findByGameSessionOrderByVisitTimeDesc(session);
-        ShopEvent currentShop;
-        if (recentShops.isEmpty()) {
-            // First time visiting shop - create new shop event
-            currentShop = new ShopEvent(session, "Mysterious Merchant", 
-                "A hooded figure with rare items", "Cloaked in shadows", 
-                "Mysterious but fair", "General");
-            currentShop = shopRepo.save(currentShop);
-        } else {
-            // Use most recent shop visit
-            currentShop = recentShops.get(0);
-        }
+        // 2. Create new ShopEvent for each shop visit
+        // Generate unique NPC with random name and LLM-generated description
+        String shopType = "General"; // Default shop type
+        String npcName = NpcNameGenerator.getRandomName();
+        String npcDescription = llmService.generateNpcDescription(shopType, session.getLevel());
+        
+        ShopEvent currentShop = new ShopEvent(session, npcName, npcDescription, shopType);
+        currentShop = shopRepo.save(currentShop);
         
         // 3. Process action based on command type
         List<String> messages = new ArrayList<>();
@@ -136,8 +135,8 @@ public class StoreService {
         // 4. Get player's current inventory
         List<Item> playerInventory = itemRepo.findByGameSession(session);
         
-        // 5. Return SessionView with store items and messages (no enemy in shop)
-        return Mappers.toSessionView(session, messages, playerInventory, storeItems, null);
+        // 5. Return SessionView with store items, messages, and NPC info (no enemy in shop)
+        return Mappers.toSessionView(session, messages, playerInventory, storeItems, null, currentShop);
     }
     
     /**

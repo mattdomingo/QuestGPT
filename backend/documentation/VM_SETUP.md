@@ -119,21 +119,135 @@ SELECT * FROM signals;
 
 You should see the `signals` table with the seed data.
 
+---
+
+## OLLAMA LLM Setup
+
+The project uses OLLAMA running in a container on the VM for LLM-powered NPC generation.
+
+### Container Details
+- **Container name:** `ollama`
+- **Port:** `11434`
+- **Model:** `gemma3:1b`
+- **Connection:** Via SSH tunnel (localhost:11434)
+
+### Verify OLLAMA is Running on VM
+
+First, SSH into the VM to verify OLLAMA container is running:
+
+```bash
+ssh <YOUR_NETID>@<VM_HOSTNAME>
+
+# Check if OLLAMA container is running
+docker ps | grep ollama
+
+# Test OLLAMA API endpoint (on VM)
+curl http://localhost:11434/api/tags
+
+# List available models
+docker exec -it ollama ollama list
+```
+
+You should see the `ollama` container running and the `gemma3:1b` model listed.
+
+### Setup SSH Tunnel for OLLAMA (Local Development)
+
+For local development, you need an SSH tunnel to access OLLAMA on the VM:
+
+```bash
+# Create SSH tunnel for OLLAMA (run this in a separate terminal)
+ssh -L 11434:localhost:11434 <YOUR_NETID>@<VM_HOSTNAME>
+```
+
+**Keep this terminal window open** while developing. This command:
+- Maps your local port 11434 to the VM's port 11434
+- Allows your local backend to connect to OLLAMA via localhost:11434
+- Automatically encrypts all LLM traffic
+
+#### Using autossh for Persistent Connection
+
+To avoid the tunnel disconnecting, use `autossh`:
+
+```bash
+# Install autossh (macOS)
+brew install autossh
+
+# Create persistent SSH tunnel
+autossh -M 0 -L 11434:localhost:11434 <YOUR_NETID>@<VM_HOSTNAME>
+```
+
+### Testing LLM Integration
+
+**From your local machine (after SSH tunnel is running):**
+
+```bash
+# Test OLLAMA API with a simple request
+curl http://localhost:11434/api/tags
+
+# Test with a prompt
+curl http://localhost:11434/api/generate \
+  -d '{ "model": "gemma3:1b", "prompt": "Generate a fantasy shopkeeper description", "stream": false }'
+```
+
+### Important Notes
+- **SSH tunnel required** for local development (database AND LLM)
+- OLLAMA is shared across all team members
+- Do not start interactive sessions with `docker exec -it ollama ollama run`
+- LLM calls have 30-second timeout with automatic fallback
+- If OLLAMA is down or tunnel disconnected, the game uses hardcoded placeholder text
+- Backend configuration uses `localhost:11434` for both dev and vm profiles
+
+### Troubleshooting
+
+**Problem**: Backend can't connect to OLLAMA
+
+**Solutions**:
+1. Verify SSH tunnel is running: `ps aux | grep "ssh -L 11434"`
+2. Test tunnel connection: `curl http://localhost:11434/api/tags`
+3. Check OLLAMA container on VM: `docker ps | grep ollama`
+4. Check backend logs for LLM fallback warnings
+
+**Problem**: Port 11434 already in use
+
+**Solution**: Check if another SSH tunnel or OLLAMA instance is running locally:
+```bash
+# Find what's using port 11434
+lsof -i :11434
+
+# Kill the process if needed
+kill <PID>
+```
+
+For more details on OLLAMA usage, see the project's OLLAMA_SETUP.md documentation.
+
+---
+
 ## Local Development Setup
 
 To connect your local backend to the VM database, you'll use an SSH tunnel.
 
-### 1. Create SSH Tunnel
+### 1. Create SSH Tunnels
 
 Open a terminal and run:
 ```bash
-ssh -L 127.0.0.1:3306:127.0.0.1:3306 <YOUR_NETID>@<VM_HOSTNAME>
+# Combined tunnel for both Database and OLLAMA
+ssh -L 127.0.0.1:3306:127.0.0.1:3306 -L 11434:localhost:11434 <YOUR_NETID>@<VM_HOSTNAME>
 ```
 
 **Keep this terminal window open** while developing. This command:
-- Maps your local port 3306 to the VM's port 3306
-- Routes all MySQL connections through the secure SSH tunnel
-- Automatically encrypts all database traffic
+- Maps your local port 3306 to the VM's port 3306 (MySQL)
+- Maps your local port 11434 to the VM's port 11434 (OLLAMA)
+- Routes all connections through the secure SSH tunnel
+- Automatically encrypts all traffic
+
+**Alternative**: Run separate tunnels in different terminals:
+```bash
+# Terminal 1: Database tunnel
+ssh -L 127.0.0.1:3306:127.0.0.1:3306 <YOUR_NETID>@<VM_HOSTNAME>
+
+# Terminal 2: OLLAMA tunnel
+ssh -L 11434:localhost:11434 <YOUR_NETID>@<VM_HOSTNAME>
+```
 
 ### 2. Configure Environment Variables
 
@@ -289,7 +403,8 @@ curl -X DELETE http://localhost:8080/api/signal/3
    ```
 2. Use autossh for automatic reconnection:
    ```bash
-   autossh -M 0 -L 127.0.0.1:3306:127.0.0.1:3306 <YOUR_NETID>@<VM_HOSTNAME>
+   # Combined tunnel with autossh
+   autossh -M 0 -L 127.0.0.1:3306:127.0.0.1:3306 -L 11434:localhost:11434 <YOUR_NETID>@<VM_HOSTNAME>
    ```
 
 ### Port Already in Use
