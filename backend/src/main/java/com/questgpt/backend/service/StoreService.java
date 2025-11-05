@@ -1,5 +1,13 @@
 package com.questgpt.backend.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.dto.StoreCommand;
 import com.questgpt.backend.entity.GameSession;
@@ -11,13 +19,8 @@ import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.repository.ItemStatsRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 import com.questgpt.backend.util.Mappers;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
+//TODO: Implement store items in sessionview on store command
 
 /**
  * StoreService.java
@@ -133,8 +136,8 @@ public class StoreService {
         // 4. Get player's current inventory
         List<Item> playerInventory = itemRepo.findByGameSession(session);
         
-        // 5. Return SessionView with store items and messages
-        return Mappers.toSessionView(session, messages, playerInventory, storeItems);
+        // 5. Return SessionView with store items and messages (no enemy in shop)
+        return Mappers.toSessionView(session, messages, playerInventory, storeItems, null);
     }
     
     /**

@@ -1,18 +1,17 @@
 package com.questgpt.backend.service;
 
-import com.questgpt.backend.entity.Enemy;
-import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.repository.BattleEventRepository;
-import com.questgpt.backend.repository.EnemyRepository;
-import com.questgpt.backend.repository.GameSessionRepository;
-import com.questgpt.backend.repository.ItemRepository;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-import static org.junit.jupiter.api.Assertions.*;
+import com.questgpt.backend.entity.Enemy;
+import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.repository.EnemyRepository;
+import com.questgpt.backend.repository.GameSessionRepository;
 
 @SpringBootTest
 @Transactional
@@ -35,7 +34,7 @@ class FightServiceTest {
         testSession = new GameSession();
         testSession.setSessionToken("test-token-123");
         testSession.setPlayerName("Test Player");
-        testSession.setBuildType(GameSession.BuildType.Balanced);
+        testSession.setBuildType(GameSession.BuildType.BALANCED);
         testSession.setLevel(1);
         testSession.setCurrentHp(100);
         testSession.setMaxHp(100);
