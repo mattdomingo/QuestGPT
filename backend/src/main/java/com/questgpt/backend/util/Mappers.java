@@ -9,6 +9,7 @@ import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.entity.ItemStats;
+import com.questgpt.backend.entity.ShopEvent;
 
 /**
  * Central place to convert entities to frontend-friendly DTOs (SessionView)
@@ -29,6 +30,22 @@ public final class Mappers {
      * @return SessionView DTO ready for frontend
      */
     public static SessionView toSessionView(GameSession session, List<String> messages, List<Item> inventory, List<SessionView.ItemView> storeItems, Enemy currentEnemy){
+        return toSessionView(session, messages, inventory, storeItems, currentEnemy, null);
+    }
+
+    /**
+     * Convert current game session and messages into a frontend-friendly snapshot (SessionView)
+     * Overload with ShopEvent for NPC information
+     * 
+     * @param session Game session entity
+     * @param messages List of narrative messages to display
+     * @param inventory Player's inventory items
+     * @param storeItems Available store items (if in shop)
+     * @param currentEnemy Current enemy being fought (null if not in combat)
+     * @param currentShop Current shop event (null if not in shop)
+     * @return SessionView DTO ready for frontend
+     */
+    public static SessionView toSessionView(GameSession session, List<String> messages, List<Item> inventory, List<SessionView.ItemView> storeItems, Enemy currentEnemy, ShopEvent currentShop){
 
         SessionView view = new SessionView();
 
@@ -56,6 +73,15 @@ public final class Mappers {
             view.setEnemyName(null);
             view.setEnemyHp(null);
             view.setEnemyDamage(null);
+        }
+
+        //npc info (can be null if not in shop)
+        if(currentShop != null){
+            view.setNpcName(currentShop.getNpcName());
+            view.setNpcDescription(currentShop.getNpcDescription());
+        } else {
+            view.setNpcName(null);
+            view.setNpcDescription(null);
         }
 
         //inventory (list of entity -> list of DTO)

@@ -32,6 +32,10 @@ public class SessionView{
     private Integer enemyDamage;
     private Integer enemyStamina;
 
+    //npc info (null if not in SHOP phase)
+    private String npcName;
+    private String npcDescription;
+
     //item lists
     private List<ItemView> inventory;
     private List<ItemView> storeItems;
@@ -207,6 +211,20 @@ public class SessionView{
     }
     public void setEnemyStamina(Integer enemyStamina) {
         this.enemyStamina = enemyStamina;
+    }
+
+    public String getNpcName() {
+        return npcName;
+    }
+    public void setNpcName(String npcName) {
+        this.npcName = npcName;
+    }
+
+    public String getNpcDescription() {
+        return npcDescription;
+    }
+    public void setNpcDescription(String npcDescription) {
+        this.npcDescription = npcDescription;
     }
 
     public List<ItemView> getInventory() {

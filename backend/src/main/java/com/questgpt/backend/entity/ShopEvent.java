@@ -12,6 +12,10 @@ import jakarta.persistence.*;
  * Represents one row in shop_events table
  * Records history of shop visits by a player
  * Stores LLM-generated NPC shopkeeper details
+ * 
+ * NPC Details:
+ * - npc_name: Randomly selected from predefined list
+ * - npc_description: LLM-generated full description (appearance, personality, demeanor)
  */
 @Entity
 @Table(name = "shop_events")
@@ -32,12 +36,6 @@ public class ShopEvent {
     @Column(name = "npc_description", columnDefinition = "TEXT")
     private String npcDescription;
     
-    @Column(name = "npc_appearance", columnDefinition = "TEXT")
-    private String npcAppearance;
-    
-    @Column(name = "npc_personality", columnDefinition = "TEXT")
-    private String npcPersonality;
-    
     @Column(name = "shop_type")
     private String shopType;
     
@@ -55,13 +53,10 @@ public class ShopEvent {
     // Constructors
     public ShopEvent() {}
     
-    public ShopEvent(GameSession gameSession, String npcName, String npcDescription,
-                    String npcAppearance, String npcPersonality, String shopType) {
+    public ShopEvent(GameSession gameSession, String npcName, String npcDescription, String shopType) {
         this.gameSession = gameSession;
         this.npcName = npcName;
         this.npcDescription = npcDescription;
-        this.npcAppearance = npcAppearance;
-        this.npcPersonality = npcPersonality;
         this.shopType = shopType;
     }
     
@@ -96,22 +91,6 @@ public class ShopEvent {
     
     public void setNpcDescription(String npcDescription) {
         this.npcDescription = npcDescription;
-    }
-    
-    public String getNpcAppearance() {
-        return npcAppearance;
-    }
-    
-    public void setNpcAppearance(String npcAppearance) {
-        this.npcAppearance = npcAppearance;
-    }
-    
-    public String getNpcPersonality() {
-        return npcPersonality;
-    }
-    
-    public void setNpcPersonality(String npcPersonality) {
-        this.npcPersonality = npcPersonality;
     }
     
     public String getShopType() {

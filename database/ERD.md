@@ -62,10 +62,8 @@ erDiagram
     ShopEvent {
         int id PK
         int session_id FK "References GameSession"
-        string npc_name "LLM-generated name"
-        string npc_description "LLM backstory"
-        string npc_appearance "LLM visual description"
-        string npc_personality "LLM personality traits"
+        string npc_name "Randomly selected from predefined list"
+        string npc_description "LLM-generated full NPC description (appearance, personality, demeanor)"
         string shop_type "Weapons, Armor, General, etc"
         int coins_spent "Total spent in visit"
         datetime visit_time "When shop was visited"
