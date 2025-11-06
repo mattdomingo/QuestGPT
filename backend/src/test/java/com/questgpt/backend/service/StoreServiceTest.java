@@ -72,8 +72,8 @@ class StoreServiceTest {
         testItemStats = itemStatsRepo.save(testItemStats);
 
         // Create test shop
-        testShop = new ShopEvent(testSession, "Test Shop", "Test Description", 
-                                 "Test Appearance", "Test Personality", "Weapon");
+        testShop = new ShopEvent(testSession, "Test NPC", "Test NPC Description", 
+                                 "Test Type");
         testShop = shopRepo.save(testShop);
     }
 
