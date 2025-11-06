@@ -68,8 +68,7 @@ function StartScreen() {
   };
 
   const handleHelp = () => {
-    // Will handle help later
-    console.log("Help clicked");
+    navigate("/help");
   };
 
   return (

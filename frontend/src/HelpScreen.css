@@ -1,0 +1,72 @@
+.help-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  height: 100vh;
+  background-color: #333333;
+  color: white;
+  overflow: hidden;
+}
+
+.help-content {
+  max-width: 800px;
+  width: 100%;
+  text-align: center;
+  z-index: 1;
+  position: relative;
+  font-family: 'Press Start 2P', cursive;
+  padding: 40px;
+}
+
+.help-content h1 {
+  font-size: 48px;
+  margin-bottom: 60px;
+  color: #DA4815;
+
+}
+
+.help-section {
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.help-section h2 {
+  font-size: 24px;
+  margin-bottom: 15px;
+  color: #DA4815;
+}
+
+.help-section p {
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 10px 0;
+}
+
+.back-button {
+  width: 250px;
+  height: 60px;
+  font-size: 20px;
+  background-color: #DA4815;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  margin-top: 40px;
+  font-family: 'Press Start 2P', cursive;
+}
+
+.back-button:hover {
+  background-color: #b83a10;
+}
+
+.treeline {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  object-fit: cover;
+  z-index: 0;
+}
