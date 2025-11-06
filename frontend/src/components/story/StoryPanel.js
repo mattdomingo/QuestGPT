@@ -21,7 +21,7 @@ export default function StoryPanel({ storyData, onCommand, loading, error }) {
           ))}
           {error && (
             <p style={{ color: '#ff6b6b', marginTop: '16px' }}>
-              ⚠️ {error}
+              {error}
             </p>
           )}
           {loading && (

@@ -38,11 +38,13 @@ export const gameApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userInput })
     });
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* no body */ }
     if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.message || 'Failed to start game');
+      // Return a structured error object instead of throwing, so UI can show backend message
+      return { errorMessage: data?.message || data?.errorMessage || `Start failed: ${response.status}` };
     }
-    return response.json();
+    return data;
   },
 
   /**
@@ -57,10 +59,14 @@ export const gameApi = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ sessionToken: token, userInput })
     });
+    let data = null;
+    try { data = await response.json(); } catch (_) { /* no body */ }
     if (!response.ok) {
-      throw new Error(`Action failed: ${response.status}`);
+      // Return backend-provided error message if available (often { errorMessage, sessionView: null })
+      return { errorMessage: data?.errorMessage || data?.message || `Action failed: ${response.status}`, sessionView: data?.sessionView ?? null };
     }
-    return response.json();
+    // Some endpoints may return either SessionView directly or { sessionView, errorMessage }
+    return data;
   }
 };
 

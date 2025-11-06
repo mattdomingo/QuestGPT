@@ -103,7 +103,7 @@ Example: "My name is Hero and I want to be Heavy"`,
       player: {
         rank: getRankFromLevel(sessionView.level),
         level: sessionView.level,
-        levelProgress: calculateLevelProgress(sessionView.level),
+        levelProgress: calculateLevelProgress(sessionView.enemiesDefeated ?? 0),
         hp: sessionView.currentHp,
         maxHp: sessionView.maxHp,
         stamina: sessionView.currentStamina,
@@ -115,7 +115,7 @@ Example: "My name is Hero and I want to be Heavy"`,
         damage: sessionView.damage,
         speed: sessionView.speed
       },
-      inventory: sessionView.inventory || [],
+      inventory: Array.isArray(sessionView.inventory) ? sessionView.inventory : [],
       story: {
         text: sessionView.messages?.join('\n\n') || 'Continue your adventure...',
         prompt: getPromptForPhase(sessionView.phase)
@@ -130,26 +130,26 @@ Example: "My name is Hero and I want to be Heavy"`,
     setError(null);
 
     try {
-      // If no session exists, try to start a new game
       if (!sessionToken) {
         const response = await gameApi.startGameNatural(command);
-        
+        if (response.errorMessage) {
+          setError(response.errorMessage);
+        }
         if (response.gameData) {
-          // Game started successfully
           const token = response.gameData.sessionToken;
           setSessionToken(token);
           localStorage.setItem('gameSessionToken', token);
-          
-          // Load the full session to get all data
           await loadSession(token);
-        } else {
-          // Show error message from backend
-          setError(response.message || 'Failed to start game');
         }
       } else {
-        // Submit action to existing session
-        const sessionView = await gameApi.submitAction(sessionToken, command);
-        updateGameStateFromSessionView(sessionView);
+        const actionResp = await gameApi.submitAction(sessionToken, command);
+        if (actionResp.errorMessage) {
+          setError(actionResp.errorMessage);
+        }
+        const view = actionResp.sessionView || (actionResp.sessionToken ? actionResp : null);
+        if (view) {
+          updateGameStateFromSessionView(view);
+        }
       }
     } catch (err) {
       console.error('Command failed:', err);

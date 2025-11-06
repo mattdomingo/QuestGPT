@@ -13,8 +13,13 @@ export default function VitalsPanel({ player }) {
           <span>Health</span>
           <span>{Math.round(hpPercent)}%</span>
         </div>
+        <br></br>
         <div className="bar">
           <div className="fill" style={{ width: `${hpPercent}%` }} />
+        </div>
+        <br></br>
+        <div className="stat-label">
+          <span>{hp} / {maxHp}</span>
         </div>
       </div>
       <div>
@@ -22,8 +27,13 @@ export default function VitalsPanel({ player }) {
           <span>Stamina</span>
           <span>{Math.round(staminaPercent)}%</span>
         </div>
+        <br></br>
         <div className="bar">
           <div className="fill" style={{ width: `${staminaPercent}%` }} />
+        </div>
+        <br></br>
+        <div className="stat-label">
+          <span>{stamina} / {maxStamina}</span>
         </div>
       </div>
     </div>
