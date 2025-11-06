@@ -1,38 +1,42 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import GameSidebar from './components/sidebar/GameSidebar';
 import StoryPanel from './components/story/StoryPanel';
 import TipsPanel from './components/TipsPanel';
+import gameApi from './services/api';
 import './GameScreen.css';
 
 export default function GameScreen() {
-  // Mock game state can be replaced with real state management later
+  const [sessionToken, setSessionToken] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  
   const [gameState, setGameState] = useState({
     player: {
       rank: 'Novice',
       level: 1,
-      levelProgress: 22,
+      levelProgress: 0,
       hp: 80,
       maxHp: 100,
       stamina: 75,
       maxStamina: 100,
-      coins: 280
+      coins: 0
     },
-    inventory: [
-      // Empty initially, will populate as player progresses
-      // Eg: { name: 'Enchanted Armor', bonus: '+260 HP' }
-    ],
+    inventory: [],
     stats: {
-      maxHp: 1200,
-      damage: 800,
-      speed: 120
+      maxHp: 100,
+      damage: 10,
+      speed: 10
     },
     story: {
-      text: `Choose build type:
+      text: `Welcome to QuestGPT!
 
-Heavy: High HP, High Damage, Slow
-Light: Low HP, Low Damage, Fast
-Balanced: Moderate HP, Damage, and Speed`,
-      prompt: 'Enter Heavy, Light or Balanced'
+To begin your adventure, tell me your name and what type of character you want to be:
+• Heavy: High HP, High Damage, Slow
+• Light: Low HP, Low Damage, Fast
+• Balanced: Moderate HP, Damage, and Speed
+
+Example: "My name is Hero and I want to be Heavy"`,
+      prompt: 'Enter your character details'
     },
     tips: [
       'Choose your build wisely - it affects your entire journey',
@@ -41,25 +45,152 @@ Balanced: Moderate HP, Damage, and Speed`,
     ]
   });
 
-  const handleCommand = (command) => {
-    console.log('Command received:', command);
-    
-    // Mock command handler
-    // This is just to demonstrate the data flow
-    
-    // Example: Update story and player state based on command
+  // Initialize game session from backend
+  useEffect(() => {
+    // Check if there's a stored session token
+    const storedToken = localStorage.getItem('gameSessionToken');
+    if (storedToken) {
+      loadSession(storedToken);
+    }
+  }, []);
+
+  const loadSession = async (token) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const session = await gameApi.getSession(token);
+      updateGameStateFromSession(session);
+      setSessionToken(token);
+      localStorage.setItem('gameSessionToken', token);
+    } catch (err) {
+      console.error('Failed to load session:', err);
+      setError('Session expired or invalid. Please start a new game.');
+      localStorage.removeItem('gameSessionToken');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateGameStateFromSession = (session) => {
     setGameState(prev => ({
       ...prev,
-      story: {
-        text: `You chose: ${command}\n\nYour journey begins...`,
-        prompt: 'What do you do next?'
-      },
       player: {
-        ...prev.player,
-        coins: prev.player.coins + 10 // Example: reward coins
+        rank: getRankFromLevel(session.level),
+        level: session.level,
+        levelProgress: calculateLevelProgress(session.enemiesDefeated),
+        hp: session.currentHp,
+        maxHp: session.maxHp,
+        stamina: session.currentStamina,
+        maxStamina: session.maxStamina,
+        coins: session.coins
+      },
+      stats: {
+        maxHp: session.maxHp,
+        damage: session.damage,
+        speed: session.speed
+      },
+      inventory: session.inventory || [],
+      story: {
+        text: session.messages?.join('\n\n') || 'Continue your adventure...',
+        prompt: getPromptForPhase(session.currentPhase)
       }
     }));
   };
+
+  const updateGameStateFromSessionView = (sessionView) => {
+    setGameState(prev => ({
+      ...prev,
+      player: {
+        rank: getRankFromLevel(sessionView.level),
+        level: sessionView.level,
+        levelProgress: calculateLevelProgress(sessionView.level),
+        hp: sessionView.currentHp,
+        maxHp: sessionView.maxHp,
+        stamina: sessionView.currentStamina,
+        maxStamina: sessionView.maxStamina,
+        coins: sessionView.coins
+      },
+      stats: {
+        maxHp: sessionView.maxHp,
+        damage: sessionView.damage,
+        speed: sessionView.speed
+      },
+      inventory: sessionView.inventory || [],
+      story: {
+        text: sessionView.messages?.join('\n\n') || 'Continue your adventure...',
+        prompt: getPromptForPhase(sessionView.phase)
+      }
+    }));
+  };
+
+  const handleCommand = async (command) => {
+    if (!command.trim()) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      // If no session exists, try to start a new game
+      if (!sessionToken) {
+        const response = await gameApi.startGameNatural(command);
+        
+        if (response.gameData) {
+          // Game started successfully
+          const token = response.gameData.sessionToken;
+          setSessionToken(token);
+          localStorage.setItem('gameSessionToken', token);
+          
+          // Load the full session to get all data
+          await loadSession(token);
+        } else {
+          // Show error message from backend
+          setError(response.message || 'Failed to start game');
+        }
+      } else {
+        // Submit action to existing session
+        const sessionView = await gameApi.submitAction(sessionToken, command);
+        updateGameStateFromSessionView(sessionView);
+      }
+    } catch (err) {
+      console.error('Command failed:', err);
+      setError(err.message || 'Failed to process command');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Helper functions
+  const getRankFromLevel = (level) => {
+    if (level <= 3) return 'Novice';
+    if (level <= 6) return 'Apprentice';
+    if (level <= 10) return 'Knight';
+    if (level <= 15) return 'Champion';
+    return 'Legend';
+  };
+
+  const calculateLevelProgress = (enemiesDefeated) => {
+    const enemiesPerLevel = 3;
+    return ((enemiesDefeated % enemiesPerLevel) / enemiesPerLevel) * 100;
+  };
+
+  const getPromptForPhase = (phase) => {
+    const prompts = {
+      WELCOME: 'What do you do?',
+      SHOP: 'Enter: list, buy [item], sell [item], or done',
+      FIGHT: 'Enter: attack, dodge, rest, or run',
+      STORY: 'What do you do next?',
+      GAME_OVER: 'Game Over'
+    };
+    return prompts[phase] || 'Enter command';
+  };
+
+  if (loading && !sessionToken) {
+    return (
+      <div className="game-screen">
+        <div className="loading-screen">Loading game...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="game-screen">
@@ -71,6 +202,8 @@ Balanced: Moderate HP, Damage, and Speed`,
       <StoryPanel 
         storyData={gameState.story}
         onCommand={handleCommand}
+        loading={loading}
+        error={error}
       />
       <TipsPanel tips={gameState.tips} />
     </div>
