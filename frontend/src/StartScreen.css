@@ -30,6 +30,10 @@
   font-family: 'Press Start 2P', cursive; 
 }
 
+.play-button:hover {
+  background-color: #b83a10;
+}
+
 .bottom-buttons {
   position: absolute;
   bottom: 20px;
