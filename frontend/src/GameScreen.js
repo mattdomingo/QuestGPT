@@ -36,7 +36,9 @@ To begin your adventure, tell me your name and what type of character you want t
 • Balanced: Moderate HP, Damage, and Speed
 
 Example: "My name is Hero and I want to be Heavy"`,
-      prompt: 'Enter your character details'
+      prompt: 'Enter your character details',
+      npcDescription: null,
+      storeItems: []
     },
     tips: [
       'Choose your build wisely - it affects your entire journey',
@@ -92,7 +94,9 @@ Example: "My name is Hero and I want to be Heavy"`,
       inventory: session.inventory || [],
       story: {
         text: session.messages?.join('\n\n') || 'Continue your adventure...',
-        prompt: getPromptForPhase(session.currentPhase)
+        prompt: getPromptForPhase(session.currentPhase),
+        npcDescription: session.npcDescription || null,
+        storeItems: session.storeItems || []
       }
     }));
   };
@@ -118,7 +122,9 @@ Example: "My name is Hero and I want to be Heavy"`,
       inventory: Array.isArray(sessionView.inventory) ? sessionView.inventory : [],
       story: {
         text: sessionView.messages?.join('\n\n') || 'Continue your adventure...',
-        prompt: getPromptForPhase(sessionView.phase)
+        prompt: getPromptForPhase(sessionView.phase),
+        npcDescription: sessionView.npcDescription || null,
+        storeItems: sessionView.storeItems || []
       }
     }));
   };
