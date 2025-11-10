@@ -12,7 +12,7 @@ export default function StatsPanel({ stats }) {
     <div className="stats-panel">
       <div className="stat-row">
         <div className="stat-label">
-          <span>&gt; HP: {maxHp}</span>
+          <span>&gt; Max HP: {maxHp}</span>
         </div>
         <div className="bar">
           <div className="fill" style={{ width: `${hpPercent}%` }} />

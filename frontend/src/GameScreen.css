@@ -213,6 +213,19 @@ html, body, #root{ height:100%; }
   outline: 2px solid var(--accent);
 }
 
+.prompt-input:disabled{
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.loading-screen{
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+
 /* RIGHT TIPS PANEL */
 .tips{
   background: #515151;
