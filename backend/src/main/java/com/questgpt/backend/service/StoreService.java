@@ -147,22 +147,51 @@ public class StoreService {
      * @return List of ItemStats templates available for purchase
      */
     public List<ItemStats> generateStoreInventory(int playerLevel) {
-        // 1. Query ItemStats for appropriate level range
-        // Look for items within +/- 2 levels of player's current level
-        List<ItemStats> levelAppropriateItems = itemStatsRepo.findByLevelGenerated(playerLevel);
+        // Generate 3 simple stub items based on player level
+        // These are temporary objects NOT saved to the database
+        List<ItemStats> storeItems = new ArrayList<>();
+        String levelPrefix = "Level " + playerLevel + " ";
         
-        // 2. If no items exist for this level, return empty list
-        // In future implementation, this would trigger LLM generation
-        if (levelAppropriateItems.isEmpty()) {
-            // For now, return all available items (placeholder until LLM integration)
-            return itemStatsRepo.findAll();
-        }
+        // Item 1: Weapon (damage boost)
+        ItemStats weapon = new ItemStats();
+        weapon.setItemName(levelPrefix + "Sword");
+        weapon.setItemType("WEAPON");
+        weapon.setDescription("A sharp blade suitable for adventurers of level " + playerLevel);
+        weapon.setDamageBonus(playerLevel * 2);
+        weapon.setDefenseBonus(0);
+        weapon.setSpeedBonus(0);
+        weapon.setHpBonus(0);
+        weapon.setBaseCost(playerLevel * 10);
+        weapon.setLevelGenerated(playerLevel);
+        storeItems.add(weapon);
         
-        // 3. Return list of available items
-        // Limit to 5 items to avoid overwhelming the player
-        return levelAppropriateItems.stream()
-            .limit(5)
-            .collect(Collectors.toList());
+        // Item 2: Armor (defense/HP boost)
+        ItemStats armor = new ItemStats();
+        armor.setItemName(levelPrefix + "Armor");
+        armor.setItemType("ARMOR");
+        armor.setDescription("Protective gear for level " + playerLevel + " warriors");
+        armor.setDamageBonus(0);
+        armor.setDefenseBonus(playerLevel * 2);
+        armor.setSpeedBonus(0);
+        armor.setHpBonus(playerLevel * 5);
+        armor.setBaseCost(playerLevel * 12);
+        armor.setLevelGenerated(playerLevel);
+        storeItems.add(armor);
+        
+        // Item 3: Boots (speed boost)
+        ItemStats boots = new ItemStats();
+        boots.setItemName(levelPrefix + "Boots");
+        boots.setItemType("ACCESSORY");
+        boots.setDescription("Swift boots that increase your speed at level " + playerLevel);
+        boots.setDamageBonus(0);
+        boots.setDefenseBonus(0);
+        boots.setSpeedBonus(playerLevel * 1);
+        boots.setHpBonus(0);
+        boots.setBaseCost(playerLevel * 8);
+        boots.setLevelGenerated(playerLevel);
+        storeItems.add(boots);
+        
+        return storeItems;
     }
     
     /**
