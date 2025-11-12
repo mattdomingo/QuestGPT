@@ -1,4 +1,7 @@
 import React from 'react';
+import { TbSwords } from "react-icons/tb";
+import { MdOutlineSpeed } from "react-icons/md";
+import { TbHeart } from "react-icons/tb";
 
 export default function StatsPanel({ stats }) {
   const { maxHp = 1200, damage = 800, speed = 120 } = stats;
@@ -12,7 +15,8 @@ export default function StatsPanel({ stats }) {
     <div className="stats-panel">
       <div className="stat-row">
         <div className="stat-label">
-          <span>&gt; Max HP: {maxHp}</span>
+          <span><TbHeart /> Max Health</span>
+          <span>{maxHp}</span>
         </div>
         <div className="bar">
           <div className="fill" style={{ width: `${hpPercent}%` }} />
@@ -20,7 +24,8 @@ export default function StatsPanel({ stats }) {
       </div>
       <div className="stat-row">
         <div className="stat-label">
-          <span>&gt; Damage: {damage}</span>
+          <span><TbSwords /> Damage</span>
+          <span>{damage}</span>
         </div>
         <div className="bar">
           <div className="fill" style={{ width: `${damagePercent}%` }} />
@@ -28,7 +33,8 @@ export default function StatsPanel({ stats }) {
       </div>
       <div className="stat-row">
         <div className="stat-label">
-          <span>&gt; Speed: {speed}</span>
+          <span><MdOutlineSpeed /> Speed</span>
+          <span>{speed}</span>
         </div>
         <div className="bar">
           <div className="fill" style={{ width: `${speedPercent}%` }} />

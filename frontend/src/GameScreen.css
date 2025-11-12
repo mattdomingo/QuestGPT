@@ -120,7 +120,14 @@ html, body, #root{ height:100%; }
 .stat-label{
   display: flex;
   justify-content: space-between;
-  font-size: 0.9rem;
+  align-items: center;
+  font-size: 1rem;
+}
+
+.stat-label span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .bar{
@@ -164,11 +171,21 @@ html, body, #root{ height:100%; }
 
 .stat-row {
   display: grid;
-  gap: 6px;
+  align-items: center;
+  gap: 12px; /* match VitalsPanel label-to-bar spacing */
+  margin-bottom: 12px; /* match vertical separation between rows */
+}
+
+.stats-panel .stat-row:last-child {
+  margin-bottom: 0;
 }
 
 .coins{ 
   color: var(--muted); 
+  font-size: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* CENTER CONTENT */
