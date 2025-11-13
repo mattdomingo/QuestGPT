@@ -68,6 +68,10 @@ public class StoreService {
         }
         GameSession session = sessionOpt.get();
         
+        // Set phase to SHOP when entering store
+        session.setCurrentPhase(GameSession.GamePhase.SHOP);
+        sessionRepo.save(session);
+        
         // 2. Create new ShopEvent for each shop visit
         // Generate unique NPC with random name and LLM-generated description
         String shopType = "General"; // Default shop type
@@ -97,15 +101,19 @@ public class StoreService {
                 break;
                 
             case BUY:
-                // Purchase an item
+                // Purchase an item by index (0, 1, 2)
                 if (command.getItemId() == null) {
-                    messages.add("Error: No item ID provided");
+                    messages.add("Error: No item index provided. Use 'buy item 0', 'buy item 1', or 'buy item 2'.");
                 } else {
                     try {
-                        Item purchasedItem = buyItem(session, command.getItemId(), currentShop);
+                        // Convert itemId to index (treat it as index now)
+                        int itemIndex = command.getItemId().intValue();
+                        Item purchasedItem = buyItemByIndex(session, itemIndex, currentShop);
                         messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
                     } catch (IllegalArgumentException e) {
                         messages.add("Error: " + e.getMessage());
+                    } catch (Exception e) {
+                        messages.add("Error: Invalid item index. Use 0, 1, or 2.");
                     }
                 }
                 break;
@@ -141,100 +149,102 @@ public class StoreService {
     
     /**
      * Generate store inventory items based on player level
-     * Items are generated dynamically, not stored in DB until purchased
+     * Items are generated in-memory and only saved to DB on actual purchase
      * 
      * @param playerLevel The player's current level
-     * @return List of ItemStats templates available for purchase
+     * @return List of ItemStats templates available for purchase (no IDs yet)
      */
     public List<ItemStats> generateStoreInventory(int playerLevel) {
         // Generate 3 simple stub items based on player level
-        // These are temporary objects NOT saved to the database
+        // These are kept in memory and only saved to DB on purchase
         List<ItemStats> storeItems = new ArrayList<>();
         String levelPrefix = "Level " + playerLevel + " ";
         
         // Item 1: Weapon (damage boost)
         ItemStats weapon = new ItemStats();
-        weapon.setItemName(levelPrefix + "Sword");
+        weapon.setItemName(levelPrefix + "Sword of Strength");
         weapon.setItemType("WEAPON");
         weapon.setDescription("A sharp blade suitable for adventurers of level " + playerLevel);
         weapon.setDamageBonus(playerLevel * 2);
-        weapon.setDefenseBonus(0);
         weapon.setSpeedBonus(0);
         weapon.setHpBonus(0);
-        weapon.setBaseCost(playerLevel * 10);
+        weapon.setStaminaBonus(0);
+        weapon.setBaseCost(playerLevel * 5);
         weapon.setLevelGenerated(playerLevel);
         storeItems.add(weapon);
         
-        // Item 2: Armor (defense/HP boost)
+        // Item 2: Armor (HP boost)
         ItemStats armor = new ItemStats();
-        armor.setItemName(levelPrefix + "Armor");
+        armor.setItemName(levelPrefix + "Armor of Protection");
         armor.setItemType("ARMOR");
         armor.setDescription("Protective gear for level " + playerLevel + " warriors");
         armor.setDamageBonus(0);
-        armor.setDefenseBonus(playerLevel * 2);
         armor.setSpeedBonus(0);
         armor.setHpBonus(playerLevel * 5);
-        armor.setBaseCost(playerLevel * 12);
+        armor.setStaminaBonus(0);
+        armor.setBaseCost(playerLevel * 5);
         armor.setLevelGenerated(playerLevel);
         storeItems.add(armor);
         
-        // Item 3: Boots (speed boost)
-        ItemStats boots = new ItemStats();
-        boots.setItemName(levelPrefix + "Boots");
-        boots.setItemType("ACCESSORY");
-        boots.setDescription("Swift boots that increase your speed at level " + playerLevel);
-        boots.setDamageBonus(0);
-        boots.setDefenseBonus(0);
-        boots.setSpeedBonus(playerLevel * 1);
-        boots.setHpBonus(0);
-        boots.setBaseCost(playerLevel * 8);
-        boots.setLevelGenerated(playerLevel);
-        storeItems.add(boots);
+        // Item 3: gem (speed/stamina boost)
+        ItemStats gem = new ItemStats();
+        gem.setItemName(levelPrefix + "Royal Gemstone");
+        gem.setItemType("GEM");
+        gem.setDescription("Gemstone of royal blood that increases your speed and stamina at level " + playerLevel);
+        gem.setDamageBonus(0);
+        gem.setSpeedBonus(playerLevel * 1);
+        gem.setHpBonus(0);
+        gem.setStaminaBonus(playerLevel * 3);
+        gem.setBaseCost(playerLevel * 10);
+        gem.setLevelGenerated(playerLevel);
+        storeItems.add(gem);
         
         return storeItems;
     }
     
     /**
-     * Purchase an item from the store
+     * Purchase an item from the store by index
      * 
      * @param session The game session
-     * @param itemStatsId ID of the ItemStats template to buy
+     * @param itemIndex Index of the item in the store inventory (0, 1, or 2)
      * @param currentShop Current shop event (for tracking purchases)
      * @return Created Item entity added to player's inventory
      */
     @Transactional
-    public Item buyItem(GameSession session, Long itemStatsId, ShopEvent currentShop) {
-        // 1. Get ItemStats by ID
-        // This is the template/blueprint for the item
-        Optional<ItemStats> statsOpt = itemStatsRepo.findById(itemStatsId);
-        if (statsOpt.isEmpty()) {
-            throw new IllegalArgumentException("Item not found");
-        }
-        ItemStats stats = statsOpt.get();
+    public Item buyItemByIndex(GameSession session, int itemIndex, ShopEvent currentShop) {
+        // 1. Generate store inventory to get available items
+        List<ItemStats> availableItems = generateStoreInventory(session.getLevel());
         
-        // 2. Check if player has enough coins
-        // Compare player's coins to item's base cost
+        // 2. Validate index
+        if (itemIndex < 0 || itemIndex >= availableItems.size()) {
+            throw new IllegalArgumentException("Invalid item index. Choose 0, 1, or 2.");
+        }
+        
+        // 3. Get the ItemStats at the specified index
+        ItemStats stats = availableItems.get(itemIndex);
+        
+        // 4. Check if player has enough coins
         if (session.getCoins() < stats.getBaseCost()) {
             throw new IllegalArgumentException("Not enough coins. Need " + stats.getBaseCost() + " but have " + session.getCoins());
         }
         
-        // 3. Create Item instance linked to session and ItemStats
-        // This creates a new owned item in player's inventory
+        // 5. Save ItemStats to DB (only on purchase)
+        stats = itemStatsRepo.save(stats);
+        
+        // 6. Create Item instance linked to session and ItemStats
         Item newItem = new Item(session, stats, stats.getBaseCost());
         newItem.setShopEvent(currentShop);
         newItem = itemRepo.save(newItem);
         
-        // 4. Deduct coins from session
-        // Subtract the cost from player's total coins
+        // 7. Deduct coins from session
         session.setCoins(session.getCoins() - stats.getBaseCost());
         
-        // 5. Update ShopEvent coins_spent
-        // Track total amount spent in this shop visit
+        // 8. Update ShopEvent coins_spent
         currentShop.setCoinsSpent(currentShop.getCoinsSpent() + stats.getBaseCost());
         shopRepo.save(currentShop);
         sessionRepo.save(session);
         
-        // 6. Return the newly purchased item
+        // 9. Return the newly purchased item
         return newItem;
     }
     

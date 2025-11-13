@@ -1,7 +1,14 @@
 package com.questgpt.backend.entity;
 
 import java.time.LocalDateTime;
-import jakarta.persistence.*;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
 
 /**
  * ItemStats.java
@@ -30,14 +37,14 @@ public class ItemStats {
     @Column(name = "damage_bonus")
     private Integer damageBonus = 0;
     
-    @Column(name = "defense_bonus")
-    private Integer defenseBonus = 0;
-    
     @Column(name = "speed_bonus")
     private Integer speedBonus = 0;
     
     @Column(name = "hp_bonus")
     private Integer hpBonus = 0;
+    
+    @Column(name = "stamina_bonus")
+    private Integer staminaBonus = 0;
     
     @Column(name = "base_cost", nullable = false)
     private Integer baseCost;
@@ -57,15 +64,15 @@ public class ItemStats {
     public ItemStats() {}
     
     public ItemStats(String itemName, String itemType, String description, 
-                     Integer damageBonus, Integer defenseBonus, Integer speedBonus, 
-                     Integer hpBonus, Integer baseCost, Integer levelGenerated) {
+                     Integer damageBonus, Integer speedBonus, 
+                     Integer hpBonus, Integer staminaBonus, Integer baseCost, Integer levelGenerated) {
         this.itemName = itemName;
         this.itemType = itemType;
         this.description = description;
         this.damageBonus = damageBonus;
-        this.defenseBonus = defenseBonus;
         this.speedBonus = speedBonus;
         this.hpBonus = hpBonus;
+        this.staminaBonus = staminaBonus;
         this.baseCost = baseCost;
         this.levelGenerated = levelGenerated;
     }
@@ -111,14 +118,6 @@ public class ItemStats {
         this.damageBonus = damageBonus;
     }
     
-    public Integer getDefenseBonus() {
-        return defenseBonus;
-    }
-    
-    public void setDefenseBonus(Integer defenseBonus) {
-        this.defenseBonus = defenseBonus;
-    }
-    
     public Integer getSpeedBonus() {
         return speedBonus;
     }
@@ -133,6 +132,14 @@ public class ItemStats {
     
     public void setHpBonus(Integer hpBonus) {
         this.hpBonus = hpBonus;
+    }
+    
+    public Integer getStaminaBonus() {
+        return staminaBonus;
+    }
+    
+    public void setStaminaBonus(Integer staminaBonus) {
+        this.staminaBonus = staminaBonus;
     }
     
     public Integer getBaseCost() {
