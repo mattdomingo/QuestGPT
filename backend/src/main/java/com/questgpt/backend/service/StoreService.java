@@ -68,13 +68,26 @@ public class StoreService {
         }
         GameSession session = sessionOpt.get();
         
-        // Set phase to SHOP when entering store
+        // 2. Create NEW shop event if entering from another phase
+        // This gives fresh items and a new NPC each time player enters shop
+        ShopEvent currentShop;
+        if (session.getCurrentPhase() != GameSession.GamePhase.SHOP) {
+            // New shop visit - create fresh shop
+            currentShop = createNewShopEvent(session);
+        } else {
+            // Already in shop - continue with most recent shop
+            List<ShopEvent> recentShops = shopRepo.findByGameSessionOrderByVisitTimeDesc(session);
+            if (!recentShops.isEmpty()) {
+                currentShop = recentShops.get(0);
+            } else {
+                // Shouldn't happen, but create new shop as fallback
+                currentShop = createNewShopEvent(session);
+            }
+        }
+        
+        // Set phase to SHOP
         session.setCurrentPhase(GameSession.GamePhase.SHOP);
         sessionRepo.save(session);
-        
-        // 2. Find or create ShopEvent for this shop session
-        // We want ONE shop event per shop visit, not multiple
-        ShopEvent currentShop = findOrCreateShopEvent(session);
         
         // 3. Generate full store inventory and get items purchased in this shop
         List<ItemStats> fullInventory = generateStoreInventory(session.getLevel());
@@ -178,23 +191,10 @@ public class StoreService {
     }
     
     /**
-     * Find existing ShopEvent for current shop session or create new one
-     * This ensures shop state persists across multiple commands
+     * Create a new ShopEvent with fresh NPC and description
+     * Every shop action creates a brand new shop with fresh items
      */
-    private ShopEvent findOrCreateShopEvent(GameSession session) {
-        // Find most recent shop event for this session
-        List<ShopEvent> recentShops = shopRepo.findByGameSession(session);
-        
-        // If in SHOP phase and there's a recent shop, reuse it
-        if (!recentShops.isEmpty()) {
-            ShopEvent mostRecent = recentShops.get(recentShops.size() - 1);
-            // Check if this is still the active shop session (within last 5 minutes)
-            if (mostRecent.getVisitTime().plusMinutes(5).isAfter(java.time.LocalDateTime.now())) {
-                return mostRecent;
-            }
-        }
-        
-        // Create new shop event
+    private ShopEvent createNewShopEvent(GameSession session) {
         String shopType = "General";
         String npcName = NpcNameGenerator.getRandomName();
         String npcDescription = llmService.generateNpcDescription(shopType, session.getLevel());
