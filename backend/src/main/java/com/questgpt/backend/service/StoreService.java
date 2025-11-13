@@ -92,18 +92,24 @@ public class StoreService {
             }
         }
         
-        // 5. Filter out purchased items from store inventory
-        List<ItemStats> availableItems = new ArrayList<>();
+        // 5. Filter out purchased items and convert to ItemView
+        // Use original index as ID so frontend knows which index to buy
+        List<SessionView.ItemView> storeItems = new ArrayList<>();
         for (int i = 0; i < fullInventory.size(); i++) {
             if (!purchasedIndices.contains(i)) {
-                availableItems.add(fullInventory.get(i));
+                ItemStats stats = fullInventory.get(i);
+                // Use index as ID for store items so frontend can reference the correct item
+                SessionView.ItemView itemView = new SessionView.ItemView(
+                    (long) i,  // Use original index as ID
+                    stats.getItemName(),
+                    stats.getItemType(),
+                    stats.getBaseCost(),
+                    stats.getDescription(),
+                    1
+                );
+                storeItems.add(itemView);
             }
         }
-        
-        // 6. Convert to ItemView for SessionView (always include store items)
-        List<SessionView.ItemView> storeItems = availableItems.stream()
-            .map(Mappers::fromItemStatsEntity)
-            .collect(Collectors.toList());
         
         // 7. Process action based on command type
         List<String> messages = new ArrayList<>();
@@ -124,9 +130,9 @@ public class StoreService {
                             Item purchasedItem = buyItemByIndex(session, itemIndex, currentShop);
                             messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
                             
-                            // Remove purchased item from storeItems display
+                            // Remove purchased item from storeItems display using the index as ID
                             storeItems = storeItems.stream()
-                                .filter(item -> !item.getName().equals(purchasedItem.getItemStats().getItemName()))
+                                .filter(item -> !item.getId().equals((long) itemIndex))
                                 .collect(Collectors.toList());
                         }
                     } catch (IllegalArgumentException e) {

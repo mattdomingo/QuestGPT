@@ -168,11 +168,20 @@ public class SessionManagementService {
                         }
                     }
                     
-                    // Filter out purchased items and convert to ItemView
+                    // Filter out purchased items and convert to ItemView with index as ID
                     for (int i = 0; i < fullInventory.size(); i++) {
                         if (!purchasedIndices.contains(i)) {
                             ItemStats stats = fullInventory.get(i);
-                            storeItems.add(Mappers.fromItemStatsEntity(stats));
+                            // Use index as ID so frontend knows which item to buy
+                            SessionView.ItemView itemView = new SessionView.ItemView(
+                                (long) i,  // Use original index as ID
+                                stats.getItemName(),
+                                stats.getItemType(),
+                                stats.getBaseCost(),
+                                stats.getDescription(),
+                                1
+                            );
+                            storeItems.add(itemView);
                         }
                     }
                 }
