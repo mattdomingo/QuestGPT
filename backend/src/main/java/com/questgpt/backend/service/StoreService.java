@@ -72,44 +72,63 @@ public class StoreService {
         session.setCurrentPhase(GameSession.GamePhase.SHOP);
         sessionRepo.save(session);
         
-        // 2. Create new ShopEvent for each shop visit
-        // Generate unique NPC with random name and LLM-generated description
-        String shopType = "General"; // Default shop type
-        String npcName = NpcNameGenerator.getRandomName();
-        String npcDescription = llmService.generateNpcDescription(shopType, session.getLevel());
+        // 2. Find or create ShopEvent for this shop session
+        // We want ONE shop event per shop visit, not multiple
+        ShopEvent currentShop = findOrCreateShopEvent(session);
         
-        ShopEvent currentShop = new ShopEvent(session, npcName, npcDescription, shopType);
-        currentShop = shopRepo.save(currentShop);
+        // 3. Generate full store inventory and get items purchased in this shop
+        List<ItemStats> fullInventory = generateStoreInventory(session.getLevel());
+        List<Item> itemsPurchasedInShop = itemRepo.findByShopEvent(currentShop);
         
-        // 3. Process action based on command type
+        // 4. Determine which indices have been purchased
+        List<Integer> purchasedIndices = new ArrayList<>();
+        for (Item item : itemsPurchasedInShop) {
+            // Match purchased item to inventory index by name
+            for (int i = 0; i < fullInventory.size(); i++) {
+                if (fullInventory.get(i).getItemName().equals(item.getItemStats().getItemName())) {
+                    purchasedIndices.add(i);
+                    break;
+                }
+            }
+        }
+        
+        // 5. Filter out purchased items from store inventory
+        List<ItemStats> availableItems = new ArrayList<>();
+        for (int i = 0; i < fullInventory.size(); i++) {
+            if (!purchasedIndices.contains(i)) {
+                availableItems.add(fullInventory.get(i));
+            }
+        }
+        
+        // 6. Convert to ItemView for SessionView (always include store items)
+        List<SessionView.ItemView> storeItems = availableItems.stream()
+            .map(Mappers::fromItemStatsEntity)
+            .collect(Collectors.toList());
+        
+        // 7. Process action based on command type
         List<String> messages = new ArrayList<>();
-        List<SessionView.ItemView> storeItems = new ArrayList<>();
         
         switch (command.getAction()) {
-            case LIST:
-                // Show available items in store
-                List<ItemStats> availableItems = generateStoreInventory(session.getLevel());
-                storeItems = availableItems.stream()
-                    .map(Mappers::fromItemStatsEntity)
-                    .collect(Collectors.toList());
-                messages.add("Welcome to the shop! Here are items available for purchase:");
-                break;
-                
-            case INVENTORY:
-                // Show player's current inventory
-                messages.add("Here is your current inventory:");
-                break;
-                
             case BUY:
                 // Purchase an item by index (0, 1, 2)
                 if (command.getItemId() == null) {
                     messages.add("Error: No item index provided. Use 'buy item 0', 'buy item 1', or 'buy item 2'.");
                 } else {
                     try {
-                        // Convert itemId to index (treat it as index now)
                         int itemIndex = command.getItemId().intValue();
-                        Item purchasedItem = buyItemByIndex(session, itemIndex, currentShop);
-                        messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
+                        
+                        // Check if item was already purchased
+                        if (purchasedIndices.contains(itemIndex)) {
+                            messages.add("Error: This item has already been purchased.");
+                        } else {
+                            Item purchasedItem = buyItemByIndex(session, itemIndex, currentShop);
+                            messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
+                            
+                            // Remove purchased item from storeItems display
+                            storeItems = storeItems.stream()
+                                .filter(item -> !item.getName().equals(purchasedItem.getItemStats().getItemName()))
+                                .collect(Collectors.toList());
+                        }
                     } catch (IllegalArgumentException e) {
                         messages.add("Error: " + e.getMessage());
                     } catch (Exception e) {
@@ -138,13 +157,44 @@ public class StoreService {
                 session.setCurrentPhase(GameSession.GamePhase.STORY);
                 sessionRepo.save(session);
                 break;
+                
+            default:
+                // Invalid command - store state doesn't change
+                messages.add("Invalid command. Use 'buy item [0-2]', 'sell item [id]', or 'done'.");
+                break;
         }
         
-        // 4. Get player's current inventory
+        // 8. Get player's current inventory
         List<Item> playerInventory = itemRepo.findByGameSession(session);
         
-        // 5. Return SessionView with store items, messages, and NPC info (no enemy in shop)
+        // 9. Return SessionView with persistent store items, messages, and NPC info
         return Mappers.toSessionView(session, messages, playerInventory, storeItems, null, currentShop);
+    }
+    
+    /**
+     * Find existing ShopEvent for current shop session or create new one
+     * This ensures shop state persists across multiple commands
+     */
+    private ShopEvent findOrCreateShopEvent(GameSession session) {
+        // Find most recent shop event for this session
+        List<ShopEvent> recentShops = shopRepo.findByGameSession(session);
+        
+        // If in SHOP phase and there's a recent shop, reuse it
+        if (!recentShops.isEmpty()) {
+            ShopEvent mostRecent = recentShops.get(recentShops.size() - 1);
+            // Check if this is still the active shop session (within last 5 minutes)
+            if (mostRecent.getVisitTime().plusMinutes(5).isAfter(java.time.LocalDateTime.now())) {
+                return mostRecent;
+            }
+        }
+        
+        // Create new shop event
+        String shopType = "General";
+        String npcName = NpcNameGenerator.getRandomName();
+        String npcDescription = llmService.generateNpcDescription(shopType, session.getLevel());
+        
+        ShopEvent newShop = new ShopEvent(session, npcName, npcDescription, shopType);
+        return shopRepo.save(newShop);
     }
     
     /**
