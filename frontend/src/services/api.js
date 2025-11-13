@@ -5,7 +5,7 @@ export const gameApi = {
   /**
    * Fetch a game session by token
    * @param {string} token - Session token
-   * @returns {Promise<Object>} Full GameSession object
+   * @returns {Promise<Object>} SessionView object with complete game state
    */
   async getSession(token) {
     const response = await fetch(`${API_BASE_URL}/game/session/${token}`);
