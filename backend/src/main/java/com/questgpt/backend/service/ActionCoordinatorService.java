@@ -15,12 +15,13 @@
  * Architecture Role:
  * This service implements the "Action Service Layer" from ACTION_FLOW.md
  * It decouples the controller from specific action handlers, making it easy
- * to add new action types (STORY, INVENTORY, etc.) in the future.
+ * to add new action types and handle phase-specific routing.
  */
 
 package com.questgpt.backend.service;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,6 +32,8 @@ import org.springframework.stereotype.Service;
 import com.questgpt.backend.dto.FightCommand;
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.dto.StoreCommand;
+import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.util.ActionParser;
 import com.questgpt.backend.util.ActionParser.ParsedAction;
 
@@ -41,14 +44,25 @@ public class ActionCoordinatorService {
     
     private final FightService fightService;
     private final StoreService storeService;
+    private final RewardService rewardService;
+    private final StoryService storyService;
+    private final GameSessionRepository sessionRepo;
     
-    public ActionCoordinatorService(FightService fightService, StoreService storeService) {
+    public ActionCoordinatorService(FightService fightService, 
+                                   StoreService storeService,
+                                   RewardService rewardService,
+                                   StoryService storyService,
+                                   GameSessionRepository sessionRepo) {
         this.fightService = fightService;
         this.storeService = storeService;
+        this.rewardService = rewardService;
+        this.storyService = storyService;
+        this.sessionRepo = sessionRepo;
     }
     
     /**
      * Process user action by parsing intent and routing to appropriate handler
+     * Now includes phase validation to ensure actions are appropriate for current game state
      * 
      * @param sessionToken Player's session token
      * @param userInput Raw natural language input from player
@@ -58,26 +72,117 @@ public class ActionCoordinatorService {
     public SessionView processAction(String sessionToken, String userInput) {
         logger.info("Processing action for session {}: '{}'", sessionToken, userInput);
         
-        // Parse user input to determine intent
+        // 1. Get current session and check phase
+        Optional<GameSession> sessionOpt = sessionRepo.findBySessionToken(sessionToken);
+        if (sessionOpt.isEmpty()) {
+            throw new IllegalArgumentException("Invalid session token");
+        }
+        GameSession session = sessionOpt.get();
+        GameSession.GamePhase currentPhase = session.getCurrentPhase();
+        
+        logger.debug("Current phase: {}", currentPhase);
+        
+        // 2. Handle GAME_OVER phase - delete session and return error
+        if (currentPhase == GameSession.GamePhase.GAME_OVER) {
+            logger.info("Session {} is in GAME_OVER phase. Deleting session.", sessionToken);
+            sessionRepo.delete(session);
+            throw new IllegalArgumentException("Game Over! Your session has ended. Please start a new game.");
+        }
+        
+        // 3. Parse user input to determine intent
         ParsedAction parsedAction = ActionParser.parse(userInput);
         
-        // Route to appropriate handler based on intent
-        return switch (parsedAction.getIntent()) {
-            case FIGHT -> {
-                logger.debug("Routing to FightService");
-                FightCommand fightCommand = parseFightCommand(userInput);
-                yield fightService.handleFightAction(sessionToken, fightCommand);
-            }
-            case SHOP -> {
-                logger.debug("Routing to StoreService");
+        // 4. Route based on current phase and intent
+        return routeByPhaseAndIntent(sessionToken, userInput, currentPhase, parsedAction);
+    }
+    
+    /**
+     * Route action to appropriate service based on current phase and parsed intent
+     * Implements phase-specific restrictions and transitions
+     */
+    private SessionView routeByPhaseAndIntent(String sessionToken, String userInput, 
+                                             GameSession.GamePhase phase, ParsedAction parsedAction) {
+        
+        switch (phase) {
+            case WELCOME:
+                // WELCOME phase: allow FIGHT or SHOP to transition to respective phases
+                return switch (parsedAction.getIntent()) {
+                    case FIGHT -> {
+                        logger.debug("WELCOME -> FIGHT transition");
+                        FightCommand fightCommand = parseFightCommand(userInput);
+                        yield fightService.handleFightAction(sessionToken, fightCommand);
+                    }
+                    case SHOP -> {
+                        logger.debug("WELCOME -> SHOP transition");
+                        StoreCommand storeCommand = parseStoreCommand(userInput);
+                        yield storeService.handleStoreAction(sessionToken, storeCommand);
+                    }
+                    case UNKNOWN -> {
+                        logger.warn("Unknown action in WELCOME phase");
+                        throw new IllegalArgumentException("Type 'fight' to begin combat or 'shop' to visit the store.");
+                    }
+                };
+                
+            case SHOP:
+                // SHOP phase: only process shop subcommands, block FIGHT intent
+                if (parsedAction.getIntent() == ActionParser.ActionIntent.FIGHT) {
+                    throw new IllegalArgumentException("You cannot fight while in the shop. Type 'done' to exit first.");
+                }
+                // Allow shop commands or treat other inputs as shop subcommands
+                logger.debug("Processing SHOP phase action");
                 StoreCommand storeCommand = parseStoreCommand(userInput);
-                yield storeService.handleStoreAction(sessionToken, storeCommand);
-            }
-            case UNKNOWN -> {
-                logger.warn("Unknown action intent for input: '{}'", userInput);
-                throw new IllegalArgumentException(parsedAction.getUnknownMessage());
-            }
-        };
+                return storeService.handleStoreAction(sessionToken, storeCommand);
+                
+            case STORY:
+                // STORY phase: allow FIGHT intent, block SHOP intent
+                return switch (parsedAction.getIntent()) {
+                    case FIGHT -> {
+                        logger.debug("STORY -> FIGHT transition");
+                        yield storyService.handleStoryPhase(sessionToken, userInput);
+                    }
+                    case SHOP -> {
+                        logger.warn("SHOP blocked in STORY phase");
+                        yield storyService.handleStoryPhase(sessionToken, userInput);
+                    }
+                    case UNKNOWN -> {
+                        logger.debug("Processing unknown input in STORY phase");
+                        yield storyService.handleStoryPhase(sessionToken, userInput);
+                    }
+                };
+                
+            case FIGHT:
+                // FIGHT phase: process fight commands, block SHOP intent
+                if (parsedAction.getIntent() == ActionParser.ActionIntent.SHOP) {
+                    throw new IllegalArgumentException("You cannot visit the shop during combat!");
+                }
+                logger.debug("Processing FIGHT phase action");
+                FightCommand fightCommand = parseFightCommand(userInput);
+                return fightService.handleFightAction(sessionToken, fightCommand);
+                
+            case REWARD:
+                // REWARD phase: allow FIGHT or SHOP intents for next action
+                return switch (parsedAction.getIntent()) {
+                    case FIGHT -> {
+                        logger.debug("REWARD -> FIGHT transition");
+                        yield rewardService.handleRewardPhase(sessionToken, userInput);
+                    }
+                    case SHOP -> {
+                        logger.debug("REWARD -> SHOP transition");
+                        yield rewardService.handleRewardPhase(sessionToken, userInput);
+                    }
+                    case UNKNOWN -> {
+                        logger.debug("Processing unknown input in REWARD phase");
+                        yield rewardService.handleRewardPhase(sessionToken, userInput);
+                    }
+                };
+                
+            case GAME_OVER:
+                // This should be handled above, but include for completeness
+                throw new IllegalArgumentException("Game Over! Please start a new game.");
+                
+            default:
+                throw new IllegalStateException("Unknown game phase: " + phase);
+        }
     }
     
     /**
@@ -124,7 +229,7 @@ public class ActionCoordinatorService {
     
     /**
      * Parse natural language input into StoreCommand
-     * TODO: Enhance with more sophisticated NLP or LLM integration
+     * Only BUY, SELL, and DONE commands are supported
      * 
      * @param input Natural language input from player
      * @return StoreCommand with parsed action
@@ -132,24 +237,20 @@ public class ActionCoordinatorService {
     private StoreCommand parseStoreCommand(String input) {
         String normalized = input.toLowerCase().trim();
         
-        // Check for specific store actions
-        if (normalized.matches(".*(list|show|display|available).*items?.*")) {
-            return new StoreCommand(StoreCommand.StoreAction.LIST, null);
-        } else if (normalized.matches(".*(my|show|view).*(inventory|items).*")) {
-            return new StoreCommand(StoreCommand.StoreAction.INVENTORY, null);
-        } else if (normalized.matches(".*(sell).*")) {
+        // Check for specific store actions (only BUY, SELL, DONE)
+        if (normalized.matches(".*(sell).*")) {
             // Try to extract item ID if present
             Long itemId = extractItemId(normalized);
             return new StoreCommand(StoreCommand.StoreAction.SELL, itemId);
         } else if (normalized.matches(".*(leave|exit|done|finish|goodbye).*")) {
             return new StoreCommand(StoreCommand.StoreAction.DONE, null);
         } else if (normalized.matches(".*(buy|purchase|get).*")) {
-            // Try to extract item ID if present
+            // Try to extract item index if present
             Long itemId = extractItemId(normalized);
             return new StoreCommand(StoreCommand.StoreAction.BUY, itemId);
         } else {
-            // Default to LIST for shop intent
-            return new StoreCommand(StoreCommand.StoreAction.LIST, null);
+            // Default to BUY with null (will show error message)
+            return new StoreCommand(StoreCommand.StoreAction.BUY, null);
         }
     }
     
