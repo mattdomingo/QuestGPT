@@ -63,6 +63,10 @@ public class FightService {
         }
         GameSession session = sessionOpt.get();
         
+        // Set phase to FIGHT when combat starts or continues
+        session.setCurrentPhase(GameSession.GamePhase.FIGHT);
+        sessionRepo.save(session);
+        
         // 2. Get current enemy or spawn new one
         // Check if there's an active enemy, if not create one
         List<Enemy> activeEnemies = enemyRepo.findByGameSession(session);
