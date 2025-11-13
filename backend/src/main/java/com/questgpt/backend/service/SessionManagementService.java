@@ -31,6 +31,7 @@ import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.Item;
+import com.questgpt.backend.entity.ItemStats;
 import com.questgpt.backend.entity.ShopEvent;
 import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
@@ -46,6 +47,7 @@ public class SessionManagementService {
     private final ItemRepository itemRepository;
     private final EnemyRepository enemyRepository;
     private final ShopEventRepository shopEventRepository;
+    private StoreService storeService;  // Lazy-loaded to avoid circular dependency
     
     public SessionManagementService(GameSessionRepository sessionRepository,
                                    ItemRepository itemRepository,
@@ -55,6 +57,15 @@ public class SessionManagementService {
         this.itemRepository = itemRepository;
         this.enemyRepository = enemyRepository;
         this.shopEventRepository = shopEventRepository;
+    }
+    
+    /**
+     * Setter for StoreService to break circular dependency
+     * Called by Spring after bean initialization
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setStoreService(StoreService storeService) {
+        this.storeService = storeService;
     }
     
     /**
@@ -140,8 +151,31 @@ public class SessionManagementService {
             List<ShopEvent> shops = shopEventRepository.findByGameSessionOrderByVisitTimeDesc(session);
             if (!shops.isEmpty()) {
                 currentShop = shops.get(0);
-                // Store items are stored in ShopEvent - convert to ItemViews if needed
-                // For now, we'll let the frontend request store items separately if needed
+                
+                // Generate store inventory and filter out already purchased items
+                if (storeService != null) {
+                    List<ItemStats> fullInventory = storeService.generateStoreInventory(session.getLevel());
+                    List<Item> itemsPurchasedInShop = itemRepository.findByShopEvent(currentShop);
+                    
+                    // Determine which indices have been purchased
+                    List<Integer> purchasedIndices = new ArrayList<>();
+                    for (Item item : itemsPurchasedInShop) {
+                        for (int i = 0; i < fullInventory.size(); i++) {
+                            if (fullInventory.get(i).getItemName().equals(item.getItemStats().getItemName())) {
+                                purchasedIndices.add(i);
+                                break;
+                            }
+                        }
+                    }
+                    
+                    // Filter out purchased items and convert to ItemView
+                    for (int i = 0; i < fullInventory.size(); i++) {
+                        if (!purchasedIndices.contains(i)) {
+                            ItemStats stats = fullInventory.get(i);
+                            storeItems.add(Mappers.fromItemStatsEntity(stats));
+                        }
+                    }
+                }
             }
         }
         
