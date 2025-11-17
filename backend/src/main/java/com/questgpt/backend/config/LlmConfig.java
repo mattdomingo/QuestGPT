@@ -27,7 +27,7 @@ public class LlmConfig {
     @Value("${llm.base-url:http://localhost:11434}")
     private String llmBaseUrl;
     
-    @Value("${llm.model:gemma3:1b}")
+    @Value("${llm.model:gemma3:4b}")
     private String llmModel;
     
     @Value("${llm.timeout:30000}")
