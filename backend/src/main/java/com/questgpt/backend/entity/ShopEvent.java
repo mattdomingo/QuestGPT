@@ -1,10 +1,23 @@
 package com.questgpt.backend.entity;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-import jakarta.persistence.*;
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
 
 /**
  * ShopEvent.java
@@ -44,6 +57,11 @@ public class ShopEvent {
     
     @Column(name = "visit_time")
     private LocalDateTime visitTime;
+
+    @ElementCollection
+    @CollectionTable(name = "shop_purchased_slots", joinColumns = @JoinColumn(name = "shop_event_id"))
+    @Column(name = "slot_index")
+    private Set<Integer> purchasedItemIndices = new HashSet<>();
     
     @PrePersist
     protected void onCreate() {
@@ -115,6 +133,14 @@ public class ShopEvent {
     
     public void setVisitTime(LocalDateTime visitTime) {
         this.visitTime = visitTime;
+    }
+
+    public Set<Integer> getPurchasedItemIndices() {
+        return purchasedItemIndices;
+    }
+
+    public void setPurchasedItemIndices(Set<Integer> purchasedItemIndices) {
+        this.purchasedItemIndices = purchasedItemIndices;
     }
 }
 

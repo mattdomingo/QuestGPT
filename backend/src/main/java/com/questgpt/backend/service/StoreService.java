@@ -1,8 +1,10 @@
 package com.questgpt.backend.service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -90,21 +92,14 @@ public class StoreService {
         session.setCurrentPhase(GameSession.GamePhase.SHOP);
         sessionRepo.save(session);
         
-        // 3. Generate full store inventory and get items purchased in this shop
+        // 3. Generate full store inventory and get purchased slot indices
         List<ItemStats> fullInventory = generateStoreInventory(session.getLevel());
-        List<Item> itemsPurchasedInShop = itemRepo.findByShopEvent(currentShop);
-        
-        // 4. Determine which indices have been purchased
-        List<Integer> purchasedIndices = new ArrayList<>();
-        for (Item item : itemsPurchasedInShop) {
-            // Match purchased item to inventory index by name
-            for (int i = 0; i < fullInventory.size(); i++) {
-                if (fullInventory.get(i).getItemName().equals(item.getItemStats().getItemName())) {
-                    purchasedIndices.add(i);
-                    break;
-                }
-            }
+        Set<Integer> shopPurchasedIndices = currentShop.getPurchasedItemIndices();
+        if (shopPurchasedIndices == null) {
+            shopPurchasedIndices = new HashSet<>();
+            currentShop.setPurchasedItemIndices(shopPurchasedIndices);
         }
+        Set<Integer> purchasedIndices = new HashSet<>(shopPurchasedIndices);
         
         // 5. Filter out purchased items and convert to ItemView
         // Use original index as ID so frontend knows which index to buy
@@ -153,6 +148,7 @@ public class StoreService {
                         } else {
                             Item purchasedItem = buyItemByIndex(session, itemIndex, currentShop);
                             messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
+                            shopPurchasedIndices.add(itemIndex);
                             
                             // Remove purchased item from storeItems display using the index as ID
                             storeItems = storeItems.stream()
@@ -345,8 +341,9 @@ public class StoreService {
         sessionRepo.save(session);
         
         // 4. Delete Item from inventory
-        // Remove the item permanently from database
+        // Remove the item permanently from database and delete its stats record
         itemRepo.delete(item);
+        itemStatsRepo.delete(item.getItemStats());
     }
 }
 

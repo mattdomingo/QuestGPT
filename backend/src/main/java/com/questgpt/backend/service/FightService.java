@@ -157,6 +157,7 @@ public class FightService {
     }
     
     /**
+     * TODO: Improve fight mechanics
      * Process a single turn of battle between player and enemy
      * 
      * @param session The game session
@@ -205,7 +206,7 @@ public class FightService {
                 
             case SWITCH_WEAPON:
                 // Player switches to different weapon
-                // TODO: Implement weapon switching once equipment system is ready
+                // TODO: get rid of this or figure out a equip function
                 // For now, this is a placeholder action
                 break;
         }

@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +19,7 @@ import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.entity.ShopEvent;
 import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.repository.ItemRepository;
+import com.questgpt.backend.repository.ItemStatsRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 
 @SpringBootTest
@@ -37,6 +37,9 @@ class StoreServiceTest {
     
     @Autowired
     private ShopEventRepository shopRepo;
+
+    @Autowired
+    private ItemStatsRepository itemStatsRepo;
 
     private GameSession testSession;
     private ShopEvent testShop;
@@ -101,6 +104,7 @@ class StoreServiceTest {
     void testSellItem() {
         // First buy an item at index 0 (costs 5 coins for level 1)
         Item purchasedItem = storeService.buyItemByIndex(testSession, 0, testShop);
+        Long statsId = purchasedItem.getItemStats().getId();
         
         // Get updated coin count after purchase
         testSession = sessionRepo.findById(testSession.getId()).orElseThrow();
@@ -116,6 +120,7 @@ class StoreServiceTest {
         // Verify item was removed from inventory
         List<Item> inventory = itemRepo.findByGameSession(testSession);
         assertTrue(inventory.isEmpty());
+        assertTrue(itemStatsRepo.findById(statsId).isEmpty(), "ItemStats row should be deleted when selling");
     }
 
     @Test
@@ -148,6 +153,35 @@ class StoreServiceTest {
         
         assertEquals("SHOP", response.getPhase());
         assertNotNull(response.getNpcName());
-        assertTrue(response.getStoreItems().size() > 0, "Store items should be listed when viewing the shop");
+        assertTrue(!response.getStoreItems().isEmpty(), "Store items should be listed when viewing the shop");
+    }
+
+    @Test
+    void testSoldItemDoesNotReturnToShop() {
+        // Force a fresh shop visit
+        testSession.setCurrentPhase(GameSession.GamePhase.STORY);
+        sessionRepo.save(testSession);
+
+        StoreCommand buyCommand = new StoreCommand(StoreCommand.StoreAction.BUY, 0L);
+        storeService.handleStoreAction(testSession.getSessionToken(), buyCommand);
+
+        List<Item> inventory = itemRepo.findByGameSession(testSession);
+        assertEquals(1, inventory.size(), "Inventory should contain the purchased item");
+        Item purchasedItem = inventory.get(0);
+        Long statsId = purchasedItem.getItemStats().getId();
+
+        StoreCommand sellCommand = new StoreCommand(StoreCommand.StoreAction.SELL, purchasedItem.getId());
+        SessionView afterSell = storeService.handleStoreAction(testSession.getSessionToken(), sellCommand);
+
+        assertTrue(itemRepo.findByGameSession(testSession).isEmpty(), "Inventory should be empty after selling");
+        assertTrue(itemStatsRepo.findById(statsId).isEmpty(), "ItemStats should be deleted after selling");
+        assertTrue(afterSell.getStoreItems().stream().noneMatch(item -> item.getId().equals(0L)),
+                "Sold slot should already be marked as purchased");
+
+        SessionView viewAfterSell = storeService.handleStoreAction(testSession.getSessionToken(),
+                new StoreCommand(StoreCommand.StoreAction.VIEW, null));
+        assertEquals(2, viewAfterSell.getStoreItems().size(), "Store should keep slot unavailable after selling");
+        assertTrue(viewAfterSell.getStoreItems().stream().noneMatch(item -> item.getId().equals(0L)),
+                "Previously purchased slot should not reappear");
     }
 }

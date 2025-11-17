@@ -14,6 +14,7 @@ erDiagram
     GameSession ||--o{ Enemy : "spawns"
     BattleEvent }o--|| Enemy : "fought"
     ShopEvent ||--o{ Item : "sold"
+    ShopEvent ||--o{ ShopPurchasedSlot : "tracks bought slots"
     ItemStats ||--o{ Item : "instance of"
 
     GameSession {
@@ -67,6 +68,11 @@ erDiagram
         string shop_type "Weapons, Armor, General, etc"
         int coins_spent "Total spent in visit"
         datetime visit_time "When shop was visited"
+    }
+
+    ShopPurchasedSlot {
+        int shop_event_id FK "References ShopEvent (owning visit)"
+        int slot_index "Inventory slot number purchased during that visit"
     }
 
     Item {
