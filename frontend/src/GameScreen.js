@@ -5,6 +5,73 @@ import TipsPanel from './components/TipsPanel';
 import gameApi from './services/api';
 import './GameScreen.css';
 
+// Helper functions
+const getTipsForPhase = (phase) => {
+  const tipsByPhase = {
+    WELCOME: [
+      'Choose your build wisely - it affects your entire journey',
+      'Heavy builds are great for beginners',
+      'Click around the left panel to explore your stats!',
+      'Type "shop" to visit a merchant',
+      'Type "fight" to battle enemies',
+    ],
+    SHOP: [
+      'Buy items to increase your stats',
+      'Armor items will make you live longer',
+      'Buy a weapon to do more damage to enemies',
+      'Items scale with your level',
+      'Type "done" to leave the shop'
+    ],
+    FIGHT: [
+      'Type attack or fight to attack the enemy',
+      'Attack costs 10 stamina',
+      'You will be unable to attack if you run out of stamina',
+      'Be careful! You lose if your health drops to 0'
+    ],
+    REWARD: [
+      'Great win!',
+      'Spend the gold you got at shops to increase your power',
+      'Type "shop" to visit a merchant',
+      'Type "fight" to battle enemies',
+    ],
+    STORY: [
+      'Explore your options carefully, there are dangerous monsters around every corner',
+      'Make sure to heal up before you do battle',
+      'Type "shop" to visit a merchant',
+      'Type "fight" to battle enemies',
+    ],
+    GAME_OVER: [
+      'Better luck next time!',
+      'Try an easier build next time; balanced and heavy are great for beginners',
+    ]
+  };
+  return tipsByPhase[phase];
+};
+
+const getRankFromLevel = (level) => {
+  if (level <= 3) return 'Novice';
+  if (level <= 6) return 'Apprentice';
+  if (level <= 10) return 'Knight';
+  if (level <= 15) return 'Champion';
+  return 'Legend';
+};
+
+const calculateLevelProgress = (enemiesDefeated) => {
+  const enemiesPerLevel = 3;
+  return ((enemiesDefeated % enemiesPerLevel) / enemiesPerLevel) * 100;
+};
+
+const getPromptForPhase = (phase) => {
+  const prompts = {
+    WELCOME: 'What do you do?',
+    SHOP: 'Enter: list, buy [item], sell [item], or done',
+    FIGHT: 'Enter: attack, dodge, rest, or run',
+    STORY: 'What do you do next?',
+    GAME_OVER: 'Game Over'
+  };
+  return prompts[phase] || 'Enter command';
+};
+
 export default function GameScreen() {
   const [sessionToken, setSessionToken] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -40,11 +107,8 @@ Example: "My name is Hero and I want to be Heavy"`,
       npcDescription: null,
       storeItems: []
     },
-    tips: [
-      'Choose your build wisely - it affects your entire journey',
-      'Heavy builds are great for beginners',
-      'You can find items during your adventure'
-    ]
+    phase: 'WELCOME',
+    tips: getTipsForPhase('WELCOME')
   });
 
   // Initialize game session from backend
@@ -54,6 +118,7 @@ Example: "My name is Hero and I want to be Heavy"`,
     if (storedToken) {
       loadSession(storedToken);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadSession = async (token) => {
@@ -97,7 +162,9 @@ Example: "My name is Hero and I want to be Heavy"`,
         prompt: getPromptForPhase(session.currentPhase),
         npcDescription: session.npcDescription || null,
         storeItems: session.storeItems || []
-      }
+      },
+      phase: session.currentPhase,
+      tips: getTipsForPhase(session.currentPhase)
     }));
   };
 
@@ -125,7 +192,9 @@ Example: "My name is Hero and I want to be Heavy"`,
         prompt: getPromptForPhase(sessionView.phase),
         npcDescription: sessionView.npcDescription || null,
         storeItems: sessionView.storeItems || []
-      }
+      },
+      phase: sessionView.phase,
+      tips: getTipsForPhase(sessionView.phase)
     }));
   };
 
@@ -163,31 +232,6 @@ Example: "My name is Hero and I want to be Heavy"`,
     } finally {
       setLoading(false);
     }
-  };
-
-  // Helper functions
-  const getRankFromLevel = (level) => {
-    if (level <= 3) return 'Novice';
-    if (level <= 6) return 'Apprentice';
-    if (level <= 10) return 'Knight';
-    if (level <= 15) return 'Champion';
-    return 'Legend';
-  };
-
-  const calculateLevelProgress = (enemiesDefeated) => {
-    const enemiesPerLevel = 3;
-    return ((enemiesDefeated % enemiesPerLevel) / enemiesPerLevel) * 100;
-  };
-
-  const getPromptForPhase = (phase) => {
-    const prompts = {
-      WELCOME: 'What do you do?',
-      SHOP: 'Enter: list, buy [item], sell [item], or done',
-      FIGHT: 'Enter: attack, dodge, rest, or run',
-      STORY: 'What do you do next?',
-      GAME_OVER: 'Game Over'
-    };
-    return prompts[phase] || 'Enter command';
   };
 
   if (loading && !sessionToken) {
