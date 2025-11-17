@@ -185,7 +185,8 @@ Example: "My name is Hero and I want to be Heavy"`,
       WELCOME: 'What do you do?',
       SHOP: 'Enter: list, buy [item], sell [item], or done',
       FIGHT: 'Enter: attack, dodge, rest, or run',
-      STORY: 'What do you do next?',
+      STORY: 'Enter: continue or fight',
+      REWARD: 'Enter: continue, fight, or shop',
       GAME_OVER: 'Game Over'
     };
     return prompts[phase] || 'Enter command';

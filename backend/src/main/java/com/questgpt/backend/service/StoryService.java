@@ -37,7 +37,7 @@ public class StoryService {
      * Handle story phase - display narrative and transition to fight on user command
      * 
      * @param token Session token for authentication
-     * @param userInput User's command (should be "fight" to continue)
+     * @param userInput User's command (should be "continue" or "fight" to continue)
      * @return SessionView with story text and phase transition
      */
     @Transactional
@@ -62,17 +62,17 @@ public class StoryService {
         messages.add("In the distance, you sense a new challenge approaching...");
         
         // 4. Handle user action
-        if (intent == ActionIntent.FIGHT) {
+        if (intent == ActionIntent.FIGHT || intent == ActionIntent.CONTINUE) {
             // Player wants to fight - transition to FIGHT phase
             messages.add("You steel yourself for battle!");
             session.setCurrentPhase(GameSession.GamePhase.FIGHT);
             sessionRepo.save(session);
         } else if (intent == ActionIntent.SHOP) {
             // Block shop commands in story phase
-            messages.add("You cannot return to the shop right now. Type 'fight' to continue your journey.");
+            messages.add("You cannot return to the shop right now. Type 'continue' or 'fight' to continue your journey.");
         } else {
             // Unknown command
-            messages.add("Type 'fight' to face your next challenge.");
+            messages.add("Type 'continue' or 'fight' to face your next challenge.");
         }
         
         // 5. Return SessionView

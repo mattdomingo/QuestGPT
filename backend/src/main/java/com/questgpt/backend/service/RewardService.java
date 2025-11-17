@@ -37,7 +37,7 @@ public class RewardService {
      * Handle reward phase - display victory info and transition based on user choice
      * 
      * @param token Session token for authentication
-     * @param userInput User's command (should be "fight" or "shop")
+     * @param userInput User's command (should be "continue", "fight", or "shop")
      * @return SessionView with reward information and phase transition
      */
     @Transactional
@@ -63,7 +63,7 @@ public class RewardService {
         // TODO: Implement XP gained system and display XP rewards
         
         // 4. Handle phase transition based on user choice
-        if (intent == ActionIntent.FIGHT) {
+        if (intent == ActionIntent.FIGHT || intent == ActionIntent.CONTINUE) {
             // Player wants to continue fighting
             messages.add("Prepare for your next battle!");
             session.setCurrentPhase(GameSession.GamePhase.FIGHT);
@@ -75,7 +75,7 @@ public class RewardService {
             sessionRepo.save(session);
         } else {
             // Invalid command in reward phase
-            messages.add("You can type 'fight' to continue battling or 'shop' to visit the store.");
+            messages.add("You can type 'continue' or 'fight' to continue battling, or 'shop' to visit the store.");
         }
         
         // 5. Return SessionView

@@ -117,6 +117,10 @@ public class ActionCoordinatorService {
                         StoreCommand storeCommand = parseStoreCommand(userInput);
                         yield storeService.handleStoreAction(sessionToken, storeCommand);
                     }
+                    case CONTINUE -> {
+                        logger.warn("CONTINUE blocked in WELCOME phase");
+                        throw new IllegalArgumentException("Type 'fight' to begin combat or 'shop' to visit the store.");
+                    }
                     case UNKNOWN -> {
                         logger.warn("Unknown action in WELCOME phase");
                         throw new IllegalArgumentException("Type 'fight' to begin combat or 'shop' to visit the store.");
@@ -124,9 +128,12 @@ public class ActionCoordinatorService {
                 };
                 
             case SHOP:
-                // SHOP phase: only process shop subcommands, block FIGHT intent
+                // SHOP phase: only process shop subcommands, block FIGHT and CONTINUE intents
                 if (parsedAction.getIntent() == ActionParser.ActionIntent.FIGHT) {
                     throw new IllegalArgumentException("You cannot fight while in the shop. Type 'done' to exit first.");
+                }
+                if (parsedAction.getIntent() == ActionParser.ActionIntent.CONTINUE) {
+                    throw new IllegalArgumentException("Type 'done' to exit the shop first.");
                 }
                 // Allow shop commands or treat other inputs as shop subcommands
                 logger.debug("Processing SHOP phase action");
@@ -134,9 +141,9 @@ public class ActionCoordinatorService {
                 return storeService.handleStoreAction(sessionToken, storeCommand);
                 
             case STORY:
-                // STORY phase: allow FIGHT intent, block SHOP intent
+                // STORY phase: allow FIGHT and CONTINUE intents, block SHOP intent
                 return switch (parsedAction.getIntent()) {
-                    case FIGHT -> {
+                    case FIGHT, CONTINUE -> {
                         logger.debug("STORY -> FIGHT transition");
                         yield storyService.handleStoryPhase(sessionToken, userInput);
                     }
@@ -160,9 +167,9 @@ public class ActionCoordinatorService {
                 return fightService.handleFightAction(sessionToken, fightCommand);
                 
             case REWARD:
-                // REWARD phase: allow FIGHT or SHOP intents for next action
+                // REWARD phase: allow FIGHT, CONTINUE, or SHOP intents for next action
                 return switch (parsedAction.getIntent()) {
-                    case FIGHT -> {
+                    case FIGHT, CONTINUE -> {
                         logger.debug("REWARD -> FIGHT transition");
                         yield rewardService.handleRewardPhase(sessionToken, userInput);
                     }
