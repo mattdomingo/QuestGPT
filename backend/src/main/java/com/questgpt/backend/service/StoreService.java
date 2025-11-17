@@ -134,6 +134,8 @@ public class StoreService {
                 }
                 break;
                 
+            //TODO: Implement inventory maximum limit
+            //Prob just be access the current sessionview.inventory.size() and compare to the max inventory size
             case BUY:
                 // Purchase an item by index (0, 1, 2)
                 if (command.getItemId() == null) {
@@ -210,6 +212,8 @@ public class StoreService {
     }
     
     /**
+     * TODO: Implement dictionary of names and descriptions to be randomly selected
+     * TODO: show item id that the user types to buy
      * Generate store inventory items based on player level
      * Items are generated in-memory and only saved to DB on actual purchase
      * 

@@ -9,7 +9,6 @@ public class StoreCommand {
 
     //enum for all possible store actions
     public enum StoreAction {
-        VIEW,   //view current shop inventory / enter shop
         BUY,    //buy item by index
         SELL,   //sell item by id (for reduced price)
         DONE    //exit store phase
