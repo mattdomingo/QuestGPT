@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.ShopEvent;
 import com.questgpt.backend.repository.GameSessionRepository;
@@ -33,17 +34,30 @@ class RewardServiceTest {
         GameSession rewardSession = createRewardSession();
         int initialShopCount = shopRepo.findByGameSession(rewardSession).size();
 
-        rewardService.handleRewardPhase(rewardSession.getSessionToken(), "shop");
+        SessionView view = rewardService.handleRewardPhase(rewardSession.getSessionToken(), "shop");
 
         List<ShopEvent> visits = shopRepo.findByGameSessionOrderByVisitTimeDesc(rewardSession);
         assertEquals(initialShopCount + 1, visits.size(), "A fresh shop event should be created");
 
         GameSession updatedSession = sessionRepo.findById(rewardSession.getId()).orElseThrow();
         assertEquals(GameSession.GamePhase.SHOP, updatedSession.getCurrentPhase(), "Session should transition to SHOP phase");
+        assertEquals("SHOP", view.getPhase());
 
         ShopEvent latestVisit = visits.get(0);
         assertNotNull(latestVisit.getNpcDescription(), "NPC description should be present");
         assertFalse(latestVisit.getNpcDescription().isBlank(), "NPC description should not be blank");
+    }
+    
+    @Test
+    void testFightCommandTransitionsToFightPhase() {
+        GameSession rewardSession = createRewardSession();
+        
+        SessionView view = rewardService.handleRewardPhase(rewardSession.getSessionToken(), "fight");
+        
+        GameSession updatedSession = sessionRepo.findById(rewardSession.getId()).orElseThrow();
+        assertEquals(GameSession.GamePhase.FIGHT, updatedSession.getCurrentPhase(), "Session should switch to FIGHT phase");
+        assertEquals("FIGHT", view.getPhase());
+        assertNotNull(view.getEnemyName(), "Enemy information should be present after choosing fight");
     }
 
     private GameSession createRewardSession() {

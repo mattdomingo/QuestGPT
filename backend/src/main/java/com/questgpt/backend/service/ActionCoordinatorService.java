@@ -109,8 +109,7 @@ public class ActionCoordinatorService {
                 return switch (parsedAction.getIntent()) {
                     case FIGHT -> {
                         logger.debug("WELCOME -> FIGHT transition");
-                        FightCommand fightCommand = parseFightCommand(userInput);
-                        yield fightService.handleFightAction(sessionToken, fightCommand);
+                        yield fightService.enterFight(sessionToken);
                     }
                     case SHOP -> {
                         logger.debug("WELCOME -> SHOP transition");
@@ -141,18 +140,14 @@ public class ActionCoordinatorService {
                 return storeService.handleStoreAction(sessionToken, storeCommand);
                 
             case STORY:
-                // STORY phase: allow FIGHT and CONTINUE intents, block SHOP intent
+                // STORY phase: continue-only path to fight
                 return switch (parsedAction.getIntent()) {
                     case FIGHT, CONTINUE -> {
                         logger.debug("STORY -> FIGHT transition");
-                        yield storyService.handleStoryPhase(sessionToken, userInput);
+                        yield fightService.enterFight(sessionToken);
                     }
-                    case SHOP -> {
-                        logger.warn("SHOP blocked in STORY phase");
-                        yield storyService.handleStoryPhase(sessionToken, userInput);
-                    }
-                    case UNKNOWN -> {
-                        logger.debug("Processing unknown input in STORY phase");
+                    case SHOP, UNKNOWN -> {
+                        logger.debug("Processing non-continue input in STORY phase");
                         yield storyService.handleStoryPhase(sessionToken, userInput);
                     }
                 };
@@ -244,20 +239,22 @@ public class ActionCoordinatorService {
     private StoreCommand parseStoreCommand(String input) {
         String normalized = input.toLowerCase().trim();
         
-        // Check for specific store actions (only BUY, SELL, DONE)
+        // Check for specific store actions
         if (normalized.matches(".*(sell).*")) {
             // Try to extract item ID if present
             Long itemId = extractItemId(normalized);
             return new StoreCommand(StoreCommand.StoreAction.SELL, itemId);
         } else if (normalized.matches(".*(leave|exit|done|finish|goodbye).*")) {
             return new StoreCommand(StoreCommand.StoreAction.DONE, null);
+        } else if (normalized.matches(".*(shop|enter|browse|view|list|inventory|show).*")) {
+            return new StoreCommand(StoreCommand.StoreAction.VIEW, null);
         } else if (normalized.matches(".*(buy|purchase|get).*")) {
             // Try to extract item index if present
             Long itemId = extractItemId(normalized);
             return new StoreCommand(StoreCommand.StoreAction.BUY, itemId);
         } else {
-            // Default to BUY with null (will show error message)
-            return new StoreCommand(StoreCommand.StoreAction.BUY, null);
+            // Default to VIEW to show store context
+            return new StoreCommand(StoreCommand.StoreAction.VIEW, null);
         }
     }
     

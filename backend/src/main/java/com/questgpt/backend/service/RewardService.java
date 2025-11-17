@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.questgpt.backend.dto.SessionView;
+import com.questgpt.backend.dto.StoreCommand;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.repository.GameSessionRepository;
@@ -28,12 +29,14 @@ public class RewardService {
     private final GameSessionRepository sessionRepo;
     private final ItemRepository itemRepo;
     private final StoreService storeService;
+    private final FightService fightService;
     
     public RewardService(GameSessionRepository sessionRepo, ItemRepository itemRepo,
-                         StoreService storeService) {
+                         StoreService storeService, FightService fightService) {
         this.sessionRepo = sessionRepo;
         this.itemRepo = itemRepo;
         this.storeService = storeService;
+        this.fightService = fightService;
     }
     
     /**
@@ -52,37 +55,24 @@ public class RewardService {
         }
         GameSession session = sessionOpt.get();
         
-        // 2. Parse user input to determine next action
         ActionParser.ParsedAction parsedAction = ActionParser.parse(userInput);
         ActionIntent intent = parsedAction.getIntent();
         
-        List<String> messages = new ArrayList<>();
+        if (intent == ActionIntent.FIGHT || intent == ActionIntent.CONTINUE) {
+            return fightService.enterFight(token);
+        }
         
-        // 3. Display reward information
+        if (intent == ActionIntent.SHOP) {
+            return storeService.handleStoreAction(token, new StoreCommand(StoreCommand.StoreAction.VIEW, null));
+        }
+        
+        List<String> messages = new ArrayList<>();
         messages.add("Victory! You have defeated your enemy.");
         messages.add("Coins earned: " + session.getCoins());
         messages.add("Enemies defeated: " + session.getEnemiesDefeated());
         messages.add("Current level: " + session.getLevel());
-        // TODO: Implement XP gained system and display XP rewards
+        messages.add("Type 'fight' to face another foe or 'shop' to visit the merchant.");
         
-        // 4. Handle phase transition based on user choice
-        if (intent == ActionIntent.FIGHT || intent == ActionIntent.CONTINUE) {
-            // Player wants to continue fighting
-            messages.add("Prepare for your next battle!");
-            session.setCurrentPhase(GameSession.GamePhase.FIGHT);
-            sessionRepo.save(session);
-        } else if (intent == ActionIntent.SHOP) {
-            // Player wants to visit shop
-            messages.add("Heading to the shop...");
-            storeService.startNewShopVisit(session);
-            session.setCurrentPhase(GameSession.GamePhase.SHOP);
-            sessionRepo.save(session);
-        } else {
-            // Invalid command in reward phase
-            messages.add("You can type 'continue' or 'fight' to continue battling, or 'shop' to visit the store.");
-        }
-        
-        // 5. Return SessionView
         List<Item> inventory = itemRepo.findByGameSession(session);
         return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), null);
     }

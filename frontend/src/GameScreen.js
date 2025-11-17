@@ -182,11 +182,11 @@ Example: "My name is Hero and I want to be Heavy"`,
 
   const getPromptForPhase = (phase) => {
     const prompts = {
-      WELCOME: 'What do you do?',
-      SHOP: 'Enter: list, buy [item], sell [item], or done',
-      FIGHT: 'Enter: attack, dodge, rest, or run',
-      STORY: 'Enter: continue or fight',
-      REWARD: 'Enter: continue, fight, or shop',
+      WELCOME: "Type 'fight' to battle or 'shop' to visit the merchant",
+      SHOP: "Shop: buy item [index], sell item [id], or done to leave",
+      FIGHT: 'Fight: attack, dodge, rest, or switch weapon',
+      STORY: "Story: type 'continue' to face your next challenge",
+      REWARD: "Reward: type 'fight' to continue or 'shop' to visit the merchant",
       GAME_OVER: 'Game Over'
     };
     return prompts[phase] || 'Enter command';

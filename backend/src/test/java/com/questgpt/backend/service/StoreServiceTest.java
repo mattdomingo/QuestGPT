@@ -137,4 +137,17 @@ class StoreServiceTest {
             .anyMatch(msg -> msg.contains("already been purchased")),
             "Second purchase should report the item was already bought");
     }
+    
+    @Test
+    void testViewCommandShowsShopContext() {
+        testSession.setCurrentPhase(GameSession.GamePhase.WELCOME);
+        sessionRepo.save(testSession);
+        
+        StoreCommand viewCommand = new StoreCommand(StoreCommand.StoreAction.VIEW, null);
+        SessionView response = storeService.handleStoreAction(testSession.getSessionToken(), viewCommand);
+        
+        assertEquals("SHOP", response.getPhase());
+        assertNotNull(response.getNpcName());
+        assertTrue(response.getStoreItems().size() > 0, "Store items should be listed when viewing the shop");
+    }
 }

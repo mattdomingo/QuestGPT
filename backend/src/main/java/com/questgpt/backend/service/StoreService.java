@@ -38,24 +38,27 @@ public class StoreService {
     private final ItemRepository itemRepo;
     private final ShopEventRepository shopRepo;
     private final LlmService llmService;
+    private final StoryService storyService;
     
     public StoreService(GameSessionRepository sessionRepo,
                        ItemStatsRepository itemStatsRepo,
                        ItemRepository itemRepo,
                        ShopEventRepository shopRepo,
-                       LlmService llmService) {
+                       LlmService llmService,
+                       StoryService storyService) {
         this.sessionRepo = sessionRepo;
         this.itemStatsRepo = itemStatsRepo;
         this.itemRepo = itemRepo;
         this.shopRepo = shopRepo;
         this.llmService = llmService;
+        this.storyService = storyService;
     }
     
     /**
      * Handle a store action command from the player
      * 
      * @param token Session token for authentication
-     * @param command Store command (LIST, INVENTORY, BUY, SELL, DONE)
+     * @param command Store command (VIEW, BUY, SELL, DONE)
      * @return SessionView with updated game state and store inventory
      */
     @Transactional
@@ -70,19 +73,17 @@ public class StoreService {
         
         // 2. Create NEW shop event if entering from another phase
         // This gives fresh items and a new NPC each time player enters shop
+        boolean alreadyInShop = session.getCurrentPhase() == GameSession.GamePhase.SHOP;
         ShopEvent currentShop;
-        if (session.getCurrentPhase() != GameSession.GamePhase.SHOP) {
-            // New shop visit - create fresh shop
-            currentShop = startNewShopVisit(session);
-        } else {
-            // Already in shop - continue with most recent shop
+        if (alreadyInShop) {
             List<ShopEvent> recentShops = shopRepo.findByGameSessionOrderByVisitTimeDesc(session);
             if (!recentShops.isEmpty()) {
                 currentShop = recentShops.get(0);
             } else {
-                // Shouldn't happen, but create new shop as fallback
                 currentShop = startNewShopVisit(session);
             }
+        } else {
+            currentShop = startNewShopVisit(session);
         }
         
         // Set phase to SHOP
@@ -126,8 +127,18 @@ public class StoreService {
         
         // 7. Process action based on command type
         List<String> messages = new ArrayList<>();
+        if (!alreadyInShop) {
+            messages.add("You enter the shop and are greeted by " + currentShop.getNpcName() + ".");
+            messages.add(currentShop.getNpcDescription());
+        }
         
         switch (command.getAction()) {
+            case VIEW:
+                if (alreadyInShop) {
+                    messages.add(currentShop.getNpcName() + " shows you what's still for sale.");
+                }
+                break;
+                
             case BUY:
                 // Purchase an item by index (0, 1, 2)
                 if (command.getItemId() == null) {
@@ -172,10 +183,9 @@ public class StoreService {
                 
             case DONE:
                 // Exit shop and transition to next phase
-                messages.add("Thank you for visiting! Good luck on your journey.");
                 session.setCurrentPhase(GameSession.GamePhase.STORY);
                 sessionRepo.save(session);
-                break;
+                return storyService.handleStoryPhase(token, "");
                 
             default:
                 // Invalid command - store state doesn't change

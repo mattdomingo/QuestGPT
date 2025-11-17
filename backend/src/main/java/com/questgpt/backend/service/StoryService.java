@@ -62,17 +62,10 @@ public class StoryService {
         messages.add("In the distance, you sense a new challenge approaching...");
         
         // 4. Handle user action
-        if (intent == ActionIntent.FIGHT || intent == ActionIntent.CONTINUE) {
-            // Player wants to fight - transition to FIGHT phase
-            messages.add("You steel yourself for battle!");
-            session.setCurrentPhase(GameSession.GamePhase.FIGHT);
-            sessionRepo.save(session);
-        } else if (intent == ActionIntent.SHOP) {
-            // Block shop commands in story phase
-            messages.add("You cannot return to the shop right now. Type 'continue' or 'fight' to continue your journey.");
+        if (intent == ActionIntent.SHOP) {
+            messages.add("You cannot return to the shop right now. Type 'continue' to press forward.");
         } else {
-            // Unknown command
-            messages.add("Type 'continue' or 'fight' to face your next challenge.");
+            messages.add("Type 'continue' to face your next challenge.");
         }
         
         // 5. Return SessionView
