@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import VitalsPanel from './VitalsPanel';
 import ItemsPanel from './ItemsPanel';
 import StatsPanel from './StatsPanel';
+import { TbCoinFilled } from "react-icons/tb";
 
 //Function to draw character and change it as it progresses maybe?
 function StickFigure() {
@@ -75,7 +76,7 @@ export default function GameSidebar({ playerData, inventory, stats }) {
 
       {renderPanel()}
 
-      <div className="coins">Coins: {coins}</div>
+      <div className="coins"><TbCoinFilled /> {coins}</div>
     </aside>
   );
 }

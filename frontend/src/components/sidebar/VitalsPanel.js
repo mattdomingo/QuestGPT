@@ -1,4 +1,6 @@
 import React from 'react';
+import { TbHeartFilled } from "react-icons/tb";
+import { TbBoltFilled } from "react-icons/tb";
 
 export default function VitalsPanel({ player }) {
   const { hp = 80, maxHp = 100, stamina = 75, maxStamina = 100 } = player;
@@ -10,8 +12,8 @@ export default function VitalsPanel({ player }) {
     <div className="vitals">
       <div>
         <div className="stat-label">
-          <span>Health</span>
-          <span>{Math.round(hpPercent)}%</span>
+          <span><TbHeartFilled /> Health</span>
+          <span>{hp} / {maxHp}</span>
         </div>
         <br></br>
         <div className="bar">
@@ -19,22 +21,18 @@ export default function VitalsPanel({ player }) {
         </div>
         <br></br>
         <div className="stat-label">
-          <span>{hp} / {maxHp}</span>
         </div>
       </div>
       <div>
         <div className="stat-label">
-          <span>Stamina</span>
-          <span>{Math.round(staminaPercent)}%</span>
+          <span><TbBoltFilled /> Stamina</span>
+          <span>{stamina} / {maxStamina}</span>
         </div>
         <br></br>
         <div className="bar">
           <div className="fill" style={{ width: `${staminaPercent}%` }} />
         </div>
         <br></br>
-        <div className="stat-label">
-          <span>{stamina} / {maxStamina}</span>
-        </div>
       </div>
     </div>
   );
