@@ -27,10 +27,13 @@ public class RewardService {
     
     private final GameSessionRepository sessionRepo;
     private final ItemRepository itemRepo;
+    private final StoreService storeService;
     
-    public RewardService(GameSessionRepository sessionRepo, ItemRepository itemRepo) {
+    public RewardService(GameSessionRepository sessionRepo, ItemRepository itemRepo,
+                         StoreService storeService) {
         this.sessionRepo = sessionRepo;
         this.itemRepo = itemRepo;
+        this.storeService = storeService;
     }
     
     /**
@@ -71,6 +74,7 @@ public class RewardService {
         } else if (intent == ActionIntent.SHOP) {
             // Player wants to visit shop
             messages.add("Heading to the shop...");
+            storeService.startNewShopVisit(session);
             session.setCurrentPhase(GameSession.GamePhase.SHOP);
             sessionRepo.save(session);
         } else {

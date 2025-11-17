@@ -73,7 +73,7 @@ public class StoreService {
         ShopEvent currentShop;
         if (session.getCurrentPhase() != GameSession.GamePhase.SHOP) {
             // New shop visit - create fresh shop
-            currentShop = createNewShopEvent(session);
+            currentShop = startNewShopVisit(session);
         } else {
             // Already in shop - continue with most recent shop
             List<ShopEvent> recentShops = shopRepo.findByGameSessionOrderByVisitTimeDesc(session);
@@ -81,7 +81,7 @@ public class StoreService {
                 currentShop = recentShops.get(0);
             } else {
                 // Shouldn't happen, but create new shop as fallback
-                currentShop = createNewShopEvent(session);
+                currentShop = startNewShopVisit(session);
             }
         }
         
@@ -194,7 +194,7 @@ public class StoreService {
      * Create a new ShopEvent with fresh NPC and description
      * Every shop action creates a brand new shop with fresh items
      */
-    private ShopEvent createNewShopEvent(GameSession session) {
+    public ShopEvent startNewShopVisit(GameSession session) {
         String shopType = "General";
         String npcName = NpcNameGenerator.getRandomName();
         String npcDescription = llmService.generateNpcDescription(shopType, session.getLevel());

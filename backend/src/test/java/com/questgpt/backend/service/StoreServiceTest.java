@@ -6,12 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.questgpt.backend.dto.SessionView;
+import com.questgpt.backend.dto.StoreCommand;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.entity.ShopEvent;
@@ -25,13 +28,13 @@ class StoreServiceTest {
 
     @Autowired
     private StoreService storeService;
-
+    
     @Autowired
     private GameSessionRepository sessionRepo;
-
+    
     @Autowired
     private ItemRepository itemRepo;
-
+    
     @Autowired
     private ShopEventRepository shopRepo;
 
@@ -113,5 +116,25 @@ class StoreServiceTest {
         // Verify item was removed from inventory
         List<Item> inventory = itemRepo.findByGameSession(testSession);
         assertTrue(inventory.isEmpty());
+    }
+
+    @Test
+    void testBuyDoesNotResetInventoryWithinSameShop() {
+        // Simulate entering the shop from another phase
+        testSession.setCurrentPhase(GameSession.GamePhase.STORY);
+        sessionRepo.save(testSession);
+
+        StoreCommand buyCommand = new StoreCommand(StoreCommand.StoreAction.BUY, 0L);
+
+        // First purchase should succeed and create a new shop visit
+        SessionView firstVisit = storeService.handleStoreAction(testSession.getSessionToken(), buyCommand);
+        assertNotNull(firstVisit);
+
+        // Attempt to buy the same index again during the same visit
+        SessionView secondVisit = storeService.handleStoreAction(testSession.getSessionToken(), buyCommand);
+
+        assertTrue(secondVisit.getMessages().stream()
+            .anyMatch(msg -> msg.contains("already been purchased")),
+            "Second purchase should report the item was already bought");
     }
 }
