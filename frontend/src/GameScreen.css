@@ -21,6 +21,7 @@ html, body, #root{ height:100%; }
   color: var(--text);
   display: grid;
   grid-template-columns: 300px 1fr 280px;
+  position: relative;
 }
 
 /* LEFT SIDEBAR */
@@ -252,6 +253,36 @@ html, body, #root{ height:100%; }
 .tips h3{ 
   margin: 0; 
   letter-spacing: 1px; 
+}
+
+.new-game-btn {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 24px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.new-game-btn:hover:not(:disabled) {
+  background: #e64c2a;
+  transform: translateY(-2px);
+}
+
+.new-game-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.new-game-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 /* Responsive Design */

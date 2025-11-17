@@ -77,7 +77,7 @@ export default function GameScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   
-  const [gameState, setGameState] = useState({
+  const buildInitialState = () => ({
     player: {
       rank: 'Novice',
       level: 1,
@@ -110,6 +110,8 @@ Example: "My name is Hero and I want to be Heavy"`,
     phase: 'WELCOME',
     tips: getTipsForPhase('WELCOME')
   });
+
+  const [gameState, setGameState] = useState(buildInitialState());
 
   // Initialize game session from backend
   useEffect(() => {
@@ -235,6 +237,36 @@ Example: "My name is Hero and I want to be Heavy"`,
     }
   };
 
+  const handleNewGame = async () => {
+    if (loading) return; // prevent reset mid-request
+    
+    // Clear old session
+    localStorage.removeItem('gameSessionToken');
+    setSessionToken(null);
+    setError(null);
+    setGameState(buildInitialState());
+    
+    // Start fresh backend session
+    setLoading(true);
+    try {
+      const response = await gameApi.startGameNatural("Start a new game");
+      if (response.errorMessage) {
+        setError(response.errorMessage);
+      }
+      if (response.gameData) {
+        const token = response.gameData.sessionToken;
+        setSessionToken(token);
+        localStorage.setItem('gameSessionToken', token);
+        await loadSession(token);
+      }
+    } catch (err) {
+      console.error('Failed to start new game:', err);
+      setError('Failed to start new session. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   if (loading && !sessionToken) {
     return (
       <div className="game-screen">
@@ -257,6 +289,15 @@ Example: "My name is Hero and I want to be Heavy"`,
         error={error}
       />
       <TipsPanel tips={gameState.tips} />
+      <button
+        type="button"
+        className="new-game-btn"
+        onClick={handleNewGame}
+        disabled={loading}
+        aria-label="Start a new game"
+      >
+        New Game
+      </button>
     </div>
   );
 }
