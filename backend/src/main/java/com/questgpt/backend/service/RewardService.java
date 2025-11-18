@@ -63,7 +63,7 @@ public class RewardService {
         }
         
         if (intent == ActionIntent.SHOP) {
-            return storeService.handleStoreAction(token, new StoreCommand(StoreCommand.StoreAction.VIEW, null));
+            return storeService.handleStoreAction(token, new StoreCommand());
         }
         
         List<String> messages = new ArrayList<>();

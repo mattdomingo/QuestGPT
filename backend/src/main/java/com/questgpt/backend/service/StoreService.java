@@ -60,7 +60,7 @@ public class StoreService {
      * Handle a store action command from the player
      * 
      * @param token Session token for authentication
-     * @param command Store command (VIEW, BUY, SELL, DONE)
+     * @param command Store command (BUY, SELL, DONE) or null for simple viewing
      * @return SessionView with updated game state and store inventory
      */
     @Transactional
@@ -127,68 +127,70 @@ public class StoreService {
             messages.add(currentShop.getNpcDescription());
         }
         
-        switch (command.getAction()) {
-            case VIEW:
-                if (alreadyInShop) {
-                    messages.add(currentShop.getNpcName() + " shows you what's still for sale.");
-                }
-                break;
-                
-            //TODO: Implement inventory maximum limit
-            //Prob just be access the current sessionview.inventory.size() and compare to the max inventory size
-            case BUY:
-                // Purchase an item by index (0, 1, 2)
-                if (command.getItemId() == null) {
-                    messages.add("Error: No item index provided. Use 'buy item 0', 'buy item 1', or 'buy item 2'.");
-                } else {
-                    try {
-                        int itemIndex = command.getItemId().intValue();
-                        
-                        // Check if item was already purchased
-                        if (purchasedIndices.contains(itemIndex)) {
-                            messages.add("Error: This item has already been purchased.");
-                        } else {
-                            Item purchasedItem = buyItemByIndex(session, itemIndex, currentShop);
-                            messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
-                            shopPurchasedIndices.add(itemIndex);
+        StoreCommand.StoreAction action = (command != null) ? command.getAction() : null;
+
+        if (action == null) {
+            if (alreadyInShop) {
+                messages.add(currentShop.getNpcName() + " shows you what's still for sale.");
+            }
+        } else {
+            switch (action) {
+                //TODO: Implement inventory maximum limit
+                //Prob just be access the current sessionview.inventory.size() and compare to the max inventory size
+                case BUY:
+                    // Purchase an item by index (0, 1, 2)
+                    if (command.getItemId() == null) {
+                        messages.add("Error: No item index provided. Use 'buy item 0', 'buy item 1', or 'buy item 2'.");
+                    } else {
+                        try {
+                            int itemIndex = command.getItemId().intValue();
                             
-                            // Remove purchased item from storeItems display using the index as ID
-                            storeItems = storeItems.stream()
-                                .filter(item -> !item.getId().equals((long) itemIndex))
-                                .collect(Collectors.toList());
+                            // Check if item was already purchased
+                            if (purchasedIndices.contains(itemIndex)) {
+                                messages.add("Error: This item has already been purchased.");
+                            } else {
+                                Item purchasedItem = buyItemByIndex(session, itemIndex, currentShop);
+                                messages.add("Successfully purchased: " + purchasedItem.getItemStats().getItemName());
+                                shopPurchasedIndices.add(itemIndex);
+                                
+                                // Remove purchased item from storeItems display using the index as ID
+                                storeItems = storeItems.stream()
+                                    .filter(item -> !item.getId().equals((long) itemIndex))
+                                    .collect(Collectors.toList());
+                            }
+                        } catch (IllegalArgumentException e) {
+                            messages.add("Error: " + e.getMessage());
+                        } catch (Exception e) {
+                            messages.add("Error: Invalid item index. Use 0, 1, or 2.");
                         }
-                    } catch (IllegalArgumentException e) {
-                        messages.add("Error: " + e.getMessage());
-                    } catch (Exception e) {
-                        messages.add("Error: Invalid item index. Use 0, 1, or 2.");
                     }
-                }
-                break;
-                
-            case SELL:
-                // Sell an item from inventory
-                if (command.getItemId() == null) {
-                    messages.add("Error: No item ID provided");
-                } else {
-                    try {
-                        sellItem(session, command.getItemId());
-                        messages.add("Item sold successfully");
-                    } catch (IllegalArgumentException e) {
-                        messages.add("Error: " + e.getMessage());
+                    break;
+                    
+                case SELL:
+                    // Sell an item from inventory
+                    if (command.getItemId() == null) {
+                        messages.add("Error: No item ID provided");
+                    } else {
+                        try {
+                            sellItem(session, command.getItemId());
+                            messages.add("Item sold successfully");
+                        } catch (IllegalArgumentException e) {
+                            messages.add("Error: " + e.getMessage());
+                        }
                     }
-                }
-                break;
-                
-            case DONE:
-                // Exit shop and transition to next phase
-                session.setCurrentPhase(GameSession.GamePhase.STORY);
-                sessionRepo.save(session);
-                return storyService.handleStoryPhase(token, "");
-                
-            default:
-                // Invalid command - store state doesn't change
-                messages.add("Invalid command. Use 'buy item [0-2]', 'sell item [id]', or 'done'.");
-                break;
+                    break;
+                    
+                case DONE:
+                    // Exit shop and transition to next phase
+                    session.setCurrentPhase(GameSession.GamePhase.STORY);
+                    sessionRepo.save(session);
+                    return storyService.handleStoryPhase(token, "");
+                    
+                default:
+                    // Invalid command - store state doesn't change
+                    messages.add("Invalid command. Use 'buy item [0-2]', 'sell item [id]', or 'done'.");
+                    break;
+            }
         }
         
         // 8. Get player's current inventory

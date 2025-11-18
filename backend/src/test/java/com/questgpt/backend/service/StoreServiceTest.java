@@ -148,7 +148,7 @@ class StoreServiceTest {
         testSession.setCurrentPhase(GameSession.GamePhase.WELCOME);
         sessionRepo.save(testSession);
         
-        StoreCommand viewCommand = new StoreCommand(StoreCommand.StoreAction.VIEW, null);
+        StoreCommand viewCommand = new StoreCommand();
         SessionView response = storeService.handleStoreAction(testSession.getSessionToken(), viewCommand);
         
         assertEquals("SHOP", response.getPhase());
@@ -179,7 +179,7 @@ class StoreServiceTest {
                 "Sold slot should already be marked as purchased");
 
         SessionView viewAfterSell = storeService.handleStoreAction(testSession.getSessionToken(),
-                new StoreCommand(StoreCommand.StoreAction.VIEW, null));
+                new StoreCommand());
         assertEquals(2, viewAfterSell.getStoreItems().size(), "Store should keep slot unavailable after selling");
         assertTrue(viewAfterSell.getStoreItems().stream().noneMatch(item -> item.getId().equals(0L)),
                 "Previously purchased slot should not reappear");
