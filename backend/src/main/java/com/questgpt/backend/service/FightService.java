@@ -19,8 +19,6 @@ import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.util.Mappers;
 
-//TODO: Phase switching for subroutine
-//REPO Level
 
 /**
  * FightService.java
@@ -55,47 +53,33 @@ public class FightService {
      */
     @Transactional
     public SessionView handleFightAction(String token, FightCommand command) {
-        // 1. Validate session and get GameSession
-        // Find session by token, throw exception if not found
         Optional<GameSession> sessionOpt = sessionRepo.findBySessionToken(token);
         if (sessionOpt.isEmpty()) {
             throw new IllegalArgumentException("Invalid session token");
         }
         GameSession session = sessionOpt.get();
         
-        // 2. Get current enemy or spawn new one
-        // Check if there's an active enemy, if not create one
-        List<Enemy> activeEnemies = enemyRepo.findByGameSession(session);
-        Enemy currentEnemy = activeEnemies.stream()
-            .filter(e -> e.getHp() > 0)
-            .findFirst()
-            .orElseGet(() -> spawnEnemy(session));
+        session.setCurrentPhase(GameSession.GamePhase.FIGHT);
+        sessionRepo.save(session);
         
-        // 3. Process action based on command type
-        List<String> messages = new ArrayList<>();
+        Enemy currentEnemy = getOrSpawnEnemy(session);
         
-        // 4. Update player and enemy states based on action
         processBattle(session, currentEnemy, command);
-        messages.add("You performed: " + command.getAction());
+        List<String> messages = buildFightStatusMessages(session, currentEnemy);
         
         // 5. Check for victory/defeat
         boolean battleEnded = false;
         boolean playerWon = false;
         
         if (currentEnemy.getHp() <= 0) {
-            // Player defeated the enemy
             battleEnded = true;
             playerWon = true;
             messages.add("Victory! You defeated " + currentEnemy.getName());
         } else if (session.getCurrentHp() <= 0) {
-            // Player was defeated
             battleEnded = true;
             playerWon = false;
             messages.add("Defeat! You were defeated by " + currentEnemy.getName());
             session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
-        } else {
-            // Battle continues
-            messages.add("Enemy HP: " + currentEnemy.getHp() + " | Your HP: " + session.getCurrentHp());
         }
         
         // 6. Record battle event if battle concluded
@@ -114,8 +98,28 @@ public class FightService {
         // Save updated session state
         sessionRepo.save(session);
         
-        // 7. Return updated SessionView
         List<Item> inventory = itemRepo.findByGameSession(session);
+        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
+    }
+    
+    /**
+     * Present fight status without taking an action (entering combat)
+     */
+    @Transactional
+    public SessionView enterFight(String token) {
+        Optional<GameSession> sessionOpt = sessionRepo.findBySessionToken(token);
+        if (sessionOpt.isEmpty()) {
+            throw new IllegalArgumentException("Invalid session token");
+        }
+        GameSession session = sessionOpt.get();
+        
+        session.setCurrentPhase(GameSession.GamePhase.FIGHT);
+        sessionRepo.save(session);
+        
+        Enemy currentEnemy = getOrSpawnEnemy(session);
+        List<Item> inventory = itemRepo.findByGameSession(session);
+        List<String> messages = buildFightStatusMessages(session, currentEnemy);
+        
         return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
     }
     
@@ -151,6 +155,7 @@ public class FightService {
     }
     
     /**
+     * TODO: Improve fight mechanics
      * Process a single turn of battle between player and enemy
      * 
      * @param session The game session
@@ -199,7 +204,7 @@ public class FightService {
                 
             case SWITCH_WEAPON:
                 // Player switches to different weapon
-                // TODO: Implement weapon switching once equipment system is ready
+                // TODO: get rid of this or figure out a equip function
                 // For now, this is a placeholder action
                 break;
         }
@@ -227,8 +232,6 @@ public class FightService {
             }
         }
         
-        // 3. Update HP/stamina for both
-        // Ensure HP doesn't go below 0
         if (session.getCurrentHp() < 0) {
             session.setCurrentHp(0);
         }
@@ -259,15 +262,17 @@ public class FightService {
         
         // 2. Calculate coins earned
         // Player gets coins only if they won
-        int coinsEarned = victory ? enemy.getCoins() : 0;
+        int coinsEarned = victory ? (enemy.getCoins() == null ? 0 : enemy.getCoins()) : 0;
         
         // 3. Update session stats (enemies_defeated, coins)
         if (victory) {
             // Increment enemies defeated counter
-            session.setEnemiesDefeated(session.getEnemiesDefeated() + 1);
+            int defeated = session.getEnemiesDefeated() == null ? 0 : session.getEnemiesDefeated();
+            session.setEnemiesDefeated(defeated + 1);
             
             // Award coins to player
-            session.setCoins(session.getCoins() + coinsEarned);
+            int currentCoins = session.getCoins() == null ? 0 : session.getCoins();
+            session.setCoins(currentCoins + coinsEarned);
             
             // Check if player should level up (every 3 enemies)
             if (session.getEnemiesDefeated() % 3 == 0) {
@@ -289,6 +294,22 @@ public class FightService {
         // Persist battle record to database for history tracking
         sessionRepo.save(session);
         return battleRepo.save(battleEvent);
+    }
+    private Enemy getOrSpawnEnemy(GameSession session) {
+        return enemyRepo.findByGameSession(session).stream()
+            .filter(e -> e.getHp() > 0)
+            .findFirst()
+            .orElseGet(() -> spawnEnemy(session));
+    }
+    
+    private List<String> buildFightStatusMessages(GameSession session, Enemy enemy) {
+        List<String> status = new ArrayList<>();
+        status.add(enemy.getName() + " squares off against you.");
+        int enemyHp = enemy.getHp() == null ? 0 : enemy.getHp();
+        int playerHp = session.getCurrentHp() == null ? 0 : session.getCurrentHp();
+        status.add("Enemy HP: " + Math.max(enemyHp, 0));
+        status.add("Your HP: " + Math.max(playerHp, 0));
+        return status;
     }
 }
 

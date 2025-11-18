@@ -125,8 +125,9 @@ Example: "My name is Hero and I want to be Heavy"`,
     setLoading(true);
     setError(null);
     try {
-      const session = await gameApi.getSession(token);
-      updateGameStateFromSession(session);
+      const sessionView = await gameApi.getSession(token);
+      // Backend now returns SessionView with all game context
+      updateGameStateFromSessionView(sessionView);
       setSessionToken(token);
       localStorage.setItem('gameSessionToken', token);
     } catch (err) {

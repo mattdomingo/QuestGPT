@@ -14,6 +14,7 @@ erDiagram
     GameSession ||--o{ Enemy : "spawns"
     BattleEvent }o--|| Enemy : "fought"
     ShopEvent ||--o{ Item : "sold"
+    ShopEvent ||--o{ ShopPurchasedSlot : "tracks bought slots"
     ItemStats ||--o{ Item : "instance of"
 
     GameSession {
@@ -69,6 +70,11 @@ erDiagram
         datetime visit_time "When shop was visited"
     }
 
+    ShopPurchasedSlot {
+        int shop_event_id FK "References ShopEvent (owning visit)"
+        int slot_index "Inventory slot number purchased during that visit"
+    }
+
     Item {
         int id PK
         int session_id FK "References GameSession"
@@ -85,9 +91,9 @@ erDiagram
         string item_type "Weapon, Armor, Consumable"
         string description "LLM-generated description"
         int damage_bonus "Attack bonus"
-        int defense_bonus "Defense bonus"
         int speed_bonus "Speed bonus"
         int hp_bonus "Health bonus"
+        int stamina_bonus "Stamina bonus"
         int base_cost "Base purchase price"
         int level_generated "Player level when generated"
         datetime generated_at "When LLM created this"

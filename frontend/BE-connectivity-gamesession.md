@@ -23,8 +23,17 @@ To load the game from a saved token:
 ```javascript
 const token = localStorage.getItem('sessionToken');
 if (token) {
-  const gameData = await fetch(`http://localhost:8080/api/game/session/${token}`);
-  const session = await gameData.json();
-  // Use session data to restore game state
+  const response = await fetch(`http://localhost:8080/api/game/session/${token}`);
+  const sessionView = await response.json();
+  // sessionView includes: player stats, inventory, current enemy/shop, messages, etc.
+  // Use sessionView to restore complete game state
 }
 ```
+
+The endpoint returns a `SessionView` object with all the information needed to resume:
+- Player stats (HP, stamina, coins, level, etc.)
+- Current game phase (WELCOME, FIGHT, SHOP, STORY, REWARD, GAME_OVER)
+- Inventory items
+- Current enemy info (if in combat)
+- Current shop info (if in shop)
+- Contextual messages to display

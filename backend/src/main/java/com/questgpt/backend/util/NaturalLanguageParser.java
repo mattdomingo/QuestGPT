@@ -59,6 +59,7 @@ public class NaturalLanguageParser {
     }
 
     // Patterns to extract the player's name from the input
+    // Improve ingestion
     private static final Pattern[] NAME_PATTERNS = {
         // Match "my name is X", "name is X", "I'm called X", "call me X"
         Pattern.compile("(?:my name is|name is|i'?m called|call me)\\s+([\\w\\s]+?)(?:\\s+and|\\.|,|$)", Pattern.CASE_INSENSITIVE),

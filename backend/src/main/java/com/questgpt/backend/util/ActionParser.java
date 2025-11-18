@@ -2,16 +2,17 @@
  * ActionParser.java
  * 
  * Utility class for parsing natural language user input to determine action intent.
- * Similar to NaturalLanguageParser but for in-game actions (fight, shop, etc.)
+ * Similar to NaturalLanguageParser but for in-game actions (fight, shop, continue, etc.)
  * 
  * Primary Purpose:
  * - Parse player commands during gameplay
- * - Determine intent: FIGHT, SHOP, or UNKNOWN
+ * - Determine intent: FIGHT, SHOP, CONTINUE, or UNKNOWN
  * - Use simple keyword matching for reliable intent detection
  * 
  * Parsing Strategy:
- * - FIGHT keywords: attack, fight, battle, combat, hit, strike
- * - SHOP keywords: buy, shop, purchase, store, merchant
+ * - CONTINUE keywords: continue, next, proceed, onward, forward, advance, progress
+ * - FIGHT keywords: attack, fight, battle, combat, hit, strike, engage
+ * - SHOP keywords: buy, shop, purchase, store, merchant, trade
  * - Returns UNKNOWN if no keywords match
  * 
  * This enables the ActionCoordinator to route requests to appropriate service handlers.
@@ -33,6 +34,7 @@ public class ActionParser {
     public enum ActionIntent {
         FIGHT,
         SHOP,
+        CONTINUE,
         UNKNOWN
     }
     
@@ -72,6 +74,10 @@ public class ActionParser {
         Pattern.compile("\\b(buy|shop|purchase|store|merchant|trade)\\b", Pattern.CASE_INSENSITIVE)
     };
     
+    private static final Pattern[] CONTINUE_PATTERNS = {
+        Pattern.compile("\\b(continue|next|proceed|onwards?|forward|advance|progress)\\b", Pattern.CASE_INSENSITIVE)
+    };
+    
     /**
      * Parse user input to determine action intent
      * 
@@ -85,7 +91,12 @@ public class ActionParser {
         
         String normalizedInput = input.toLowerCase().trim();
         
-        // Check for FIGHT intent first
+        // Check for CONTINUE intent first (most specific for story/reward phases)
+        if (matchesAnyPattern(normalizedInput, CONTINUE_PATTERNS)) {
+            return new ParsedAction(ActionIntent.CONTINUE, input);
+        }
+        
+        // Check for FIGHT intent
         if (matchesAnyPattern(normalizedInput, FIGHT_PATTERNS)) {
             return new ParsedAction(ActionIntent.FIGHT, input);
         }

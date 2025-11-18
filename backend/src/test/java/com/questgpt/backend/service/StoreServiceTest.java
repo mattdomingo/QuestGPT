@@ -1,22 +1,26 @@
 package com.questgpt.backend.service;
 
-import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.entity.Item;
-import com.questgpt.backend.entity.ItemStats;
-import com.questgpt.backend.entity.ShopEvent;
-import com.questgpt.backend.repository.GameSessionRepository;
-import com.questgpt.backend.repository.ItemRepository;
-import com.questgpt.backend.repository.ItemStatsRepository;
-import com.questgpt.backend.repository.ShopEventRepository;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
+import com.questgpt.backend.dto.SessionView;
+import com.questgpt.backend.dto.StoreCommand;
+import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.entity.Item;
+import com.questgpt.backend.entity.ShopEvent;
+import com.questgpt.backend.repository.GameSessionRepository;
+import com.questgpt.backend.repository.ItemRepository;
+import com.questgpt.backend.repository.ItemStatsRepository;
+import com.questgpt.backend.repository.ShopEventRepository;
 
 @SpringBootTest
 @Transactional
@@ -24,21 +28,20 @@ class StoreServiceTest {
 
     @Autowired
     private StoreService storeService;
-
+    
     @Autowired
     private GameSessionRepository sessionRepo;
+    
+    @Autowired
+    private ItemRepository itemRepo;
+    
+    @Autowired
+    private ShopEventRepository shopRepo;
 
     @Autowired
     private ItemStatsRepository itemStatsRepo;
 
-    @Autowired
-    private ItemRepository itemRepo;
-
-    @Autowired
-    private ShopEventRepository shopRepo;
-
     private GameSession testSession;
-    private ItemStats testItemStats;
     private ShopEvent testShop;
 
     @BeforeEach
@@ -59,18 +62,6 @@ class StoreServiceTest {
         testSession.setCurrentPhase(GameSession.GamePhase.SHOP);
         testSession = sessionRepo.save(testSession);
 
-        // Create test item stats
-        testItemStats = new ItemStats();
-        testItemStats.setItemName("Test Sword");
-        testItemStats.setItemType("Weapon");
-        testItemStats.setBaseCost(50);
-        testItemStats.setLevelGenerated(1);
-        testItemStats.setDamageBonus(5);
-        testItemStats.setDefenseBonus(0);
-        testItemStats.setSpeedBonus(0);
-        testItemStats.setHpBonus(0);
-        testItemStats = itemStatsRepo.save(testItemStats);
-
         // Create test shop
         testShop = new ShopEvent(testSession, "Test NPC", "Test NPC Description", 
                                  "Test Type");
@@ -79,28 +70,30 @@ class StoreServiceTest {
 
     @Test
     void testBuyItemSuccess() {
-        // Player has 100 coins, item costs 50
-        Item purchasedItem = storeService.buyItem(testSession, testItemStats.getId(), testShop);
+        // Player has 100 coins, buy item at index 0 (Sword costs level * 5 = 5 coins)
+        Item purchasedItem = storeService.buyItemByIndex(testSession, 0, testShop);
 
         // Verify item was purchased
         assertNotNull(purchasedItem);
-        assertEquals("Test Sword", purchasedItem.getItemStats().getItemName());
-        assertEquals(50, purchasedItem.getPricePaid());
+        assertTrue(purchasedItem.getItemStats().getItemName().contains("Sword"));
+        
+        // Verify ItemStats was saved to DB
+        assertNotNull(purchasedItem.getItemStats().getId());
 
-        // Verify coins were deducted
+        // Verify coins were deducted (item costs 5 for level 1)
         GameSession updatedSession = sessionRepo.findById(testSession.getId()).orElseThrow();
-        assertEquals(50, updatedSession.getCoins()); // 100 - 50 = 50
+        assertEquals(95, updatedSession.getCoins()); // 100 - 5 = 95
     }
 
     @Test
     void testBuyItemInsufficientCoins() {
-        // Set player to have only 30 coins
-        testSession.setCoins(30);
+        // Set player to have only 3 coins (less than item cost of 5)
+        testSession.setCoins(3);
         testSession = sessionRepo.save(testSession);
 
-        // Try to buy item that costs 50 coins
+        // Try to buy item at index 0 that costs 5 coins
         Exception exception = assertThrows(IllegalArgumentException.class, () -> {
-            storeService.buyItem(testSession, testItemStats.getId(), testShop);
+            storeService.buyItemByIndex(testSession, 0, testShop);
         });
 
         // Verify error message
@@ -109,22 +102,86 @@ class StoreServiceTest {
 
     @Test
     void testSellItem() {
-        // First buy an item
-        Item purchasedItem = storeService.buyItem(testSession, testItemStats.getId(), testShop);
+        // First buy an item at index 0 (costs 5 coins for level 1)
+        Item purchasedItem = storeService.buyItemByIndex(testSession, 0, testShop);
+        Long statsId = purchasedItem.getItemStats().getId();
         
         // Get updated coin count after purchase
         testSession = sessionRepo.findById(testSession.getId()).orElseThrow();
-        int coinsAfterPurchase = testSession.getCoins(); // Should be 50
+        int coinsAfterPurchase = testSession.getCoins(); // Should be 95
 
         // Sell the item
         storeService.sellItem(testSession, purchasedItem.getId());
 
-        // Verify coins were refunded (50% of purchase price)
+        // Verify coins were refunded (50% of purchase price = 2 coins)
         testSession = sessionRepo.findById(testSession.getId()).orElseThrow();
-        assertEquals(coinsAfterPurchase + 25, testSession.getCoins()); // 50 + 25 = 75
+        assertEquals(coinsAfterPurchase + 2, testSession.getCoins()); // 95 + 2 = 97
 
         // Verify item was removed from inventory
         List<Item> inventory = itemRepo.findByGameSession(testSession);
         assertTrue(inventory.isEmpty());
+        assertTrue(itemStatsRepo.findById(statsId).isEmpty(), "ItemStats row should be deleted when selling");
+    }
+
+    @Test
+    void testBuyDoesNotResetInventoryWithinSameShop() {
+        // Simulate entering the shop from another phase
+        testSession.setCurrentPhase(GameSession.GamePhase.STORY);
+        sessionRepo.save(testSession);
+
+        StoreCommand buyCommand = new StoreCommand(StoreCommand.StoreAction.BUY, 0L);
+
+        // First purchase should succeed and create a new shop visit
+        SessionView firstVisit = storeService.handleStoreAction(testSession.getSessionToken(), buyCommand);
+        assertNotNull(firstVisit);
+
+        // Attempt to buy the same index again during the same visit
+        SessionView secondVisit = storeService.handleStoreAction(testSession.getSessionToken(), buyCommand);
+
+        assertTrue(secondVisit.getMessages().stream()
+            .anyMatch(msg -> msg.contains("already been purchased")),
+            "Second purchase should report the item was already bought");
+    }
+    
+    @Test
+    void testViewCommandShowsShopContext() {
+        testSession.setCurrentPhase(GameSession.GamePhase.WELCOME);
+        sessionRepo.save(testSession);
+        
+        StoreCommand viewCommand = new StoreCommand();
+        SessionView response = storeService.handleStoreAction(testSession.getSessionToken(), viewCommand);
+        
+        assertEquals("SHOP", response.getPhase());
+        assertNotNull(response.getNpcName());
+        assertTrue(!response.getStoreItems().isEmpty(), "Store items should be listed when viewing the shop");
+    }
+
+    @Test
+    void testSoldItemDoesNotReturnToShop() {
+        // Force a fresh shop visit
+        testSession.setCurrentPhase(GameSession.GamePhase.STORY);
+        sessionRepo.save(testSession);
+
+        StoreCommand buyCommand = new StoreCommand(StoreCommand.StoreAction.BUY, 0L);
+        storeService.handleStoreAction(testSession.getSessionToken(), buyCommand);
+
+        List<Item> inventory = itemRepo.findByGameSession(testSession);
+        assertEquals(1, inventory.size(), "Inventory should contain the purchased item");
+        Item purchasedItem = inventory.get(0);
+        Long statsId = purchasedItem.getItemStats().getId();
+
+        StoreCommand sellCommand = new StoreCommand(StoreCommand.StoreAction.SELL, purchasedItem.getId());
+        SessionView afterSell = storeService.handleStoreAction(testSession.getSessionToken(), sellCommand);
+
+        assertTrue(itemRepo.findByGameSession(testSession).isEmpty(), "Inventory should be empty after selling");
+        assertTrue(itemStatsRepo.findById(statsId).isEmpty(), "ItemStats should be deleted after selling");
+        assertTrue(afterSell.getStoreItems().stream().noneMatch(item -> item.getId().equals(0L)),
+                "Sold slot should already be marked as purchased");
+
+        SessionView viewAfterSell = storeService.handleStoreAction(testSession.getSessionToken(),
+                new StoreCommand());
+        assertEquals(2, viewAfterSell.getStoreItems().size(), "Store should keep slot unavailable after selling");
+        assertTrue(viewAfterSell.getStoreItems().stream().noneMatch(item -> item.getId().equals(0L)),
+                "Previously purchased slot should not reappear");
     }
 }

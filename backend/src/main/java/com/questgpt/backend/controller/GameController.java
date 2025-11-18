@@ -69,36 +69,39 @@ public class GameController {
      * GET /api/game/session/{token}
      * 
      * Retrieve a game session by its unique token.
-     * Validates the token and returns the full game state if valid.
+     * Validates the token and returns the full game state as SessionView if valid.
      * 
      * Success Response (200 OK):
      * {
-     *   "id": 1,
      *   "sessionToken": "xK7DpRw3vN8hF2mL9qT5bU1cY4zA6wE8",
-     *   "isActive": true,
+     *   "phase": "FIGHT",
      *   "playerName": "Hero",
      *   "buildType": "Heavy",
-     *   "currentHp": 150,
+     *   "currentHp": 120,
      *   "maxHp": 150,
      *   "damage": 25,
-     *   "speed": 5,
-     *   "coins": 50,
-     *   "currentPhase": "WELCOME",
+     *   "currentStamina": 80,
+     *   "maxStamina": 100,
      *   "level": 1,
-     *   "enemiesDefeated": 0,
-     *   "createdAt": "2024-10-27T10:30:00",
-     *   "lastActiveAt": "2024-10-27T10:30:00",
-     *   "expiresAt": "2024-10-28T10:30:00"
+     *   "coins": 50,
+     *   "enemyName": "Goblin Scout",
+     *   "enemyHp": 45,
+     *   "enemyDamage": 10,
+     *   "npcName": null,
+     *   "npcDescription": null,
+     *   "inventory": [...],
+     *   "storeItems": [],
+     *   "messages": ["You're in combat with Goblin Scout!", "Enemy HP: 45 | Your HP: 120"]
      * }
      * 
      * Error Response (401 Unauthorized):
      * Token is invalid, expired, or not found
      * 
      * @param token The unique session token
-     * @return ResponseEntity with GameSession and 200 status, or 401 if invalid
+     * @return ResponseEntity with SessionView and 200 status, or 401 if invalid
      */
     @GetMapping("/session/{token}")
-    public ResponseEntity<GameSession> getSession(@PathVariable("token") String token) {
+    public ResponseEntity<SessionView> getSession(@PathVariable("token") String token) {
         // Validate token and retrieve session
         Optional<GameSession> sessionOpt = validationService.validateAndGetSession(token);
         
@@ -107,8 +110,13 @@ public class GameController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         
-        // Token valid - return full session state
-        return ResponseEntity.ok(sessionOpt.get());
+        // Token valid - build complete SessionView with all game context
+        GameSession session = sessionOpt.get();
+        SessionView sessionView = sessionService.buildSessionView(session);
+        
+        logger.info("Session loaded: player={}, phase={}", session.getPlayerName(), session.getCurrentPhase());
+        
+        return ResponseEntity.ok(sessionView);
     }
     
     /**

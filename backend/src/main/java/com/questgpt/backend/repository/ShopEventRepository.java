@@ -1,10 +1,12 @@
 package com.questgpt.backend.repository;
 
-import com.questgpt.backend.entity.ShopEvent;
-import com.questgpt.backend.entity.GameSession;
+import java.util.List;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
-import java.util.List;
+
+import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.entity.ShopEvent;
 
 /**
  * JPA Repository interface for ShopEvent entities.
@@ -16,5 +18,10 @@ public interface ShopEventRepository extends JpaRepository<ShopEvent, Long> {
      * Find all shop visits for a session, ordered by most recent first
      */
     List<ShopEvent> findByGameSessionOrderByVisitTimeDesc(GameSession gameSession);
+    
+    /**
+     * Find all shop visits for a session
+     */
+    List<ShopEvent> findByGameSession(GameSession gameSession);
 }
 
