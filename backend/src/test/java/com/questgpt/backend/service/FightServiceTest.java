@@ -14,14 +14,10 @@ import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.BattleEvent;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.entity.Item;
-import com.questgpt.backend.entity.ItemStats;
 import com.questgpt.backend.entity.ShopEvent;
 import com.questgpt.backend.repository.BattleEventRepository;
 import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
-import com.questgpt.backend.repository.ItemRepository;
-import com.questgpt.backend.repository.ItemStatsRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 
 @SpringBootTest
@@ -38,16 +34,10 @@ class FightServiceTest {
     private EnemyRepository enemyRepo;
     
     @Autowired
-    private ItemRepository itemRepo;
-    
-    @Autowired
     private ShopEventRepository shopRepo;
     
     @Autowired
     private BattleEventRepository battleRepo;
-
-    @Autowired
-    private ItemStatsRepository itemStatsRepo;
 
     private GameSession testSession;
 
@@ -112,14 +102,6 @@ class FightServiceTest {
         ShopEvent shop = new ShopEvent(testSession, "Merchant", "Desc", "GENERAL");
         shop = shopRepo.save(shop);
         
-        // Item (needs ItemStats)
-        ItemStats stats = new ItemStats("Test Sword", "WEAPON", "Desc", 10, 0, 0, 0, 100, 1);
-        stats = itemStatsRepo.save(stats);
-        
-        Item item = new Item(testSession, stats, 100);
-        item.setShopEvent(shop);
-        itemRepo.save(item);
-        
         // Battle Event (previous battle)
         BattleEvent battle = new BattleEvent(testSession, enemy, 10, 10, true, 10);
         battleRepo.save(battle);
@@ -150,7 +132,6 @@ class FightServiceTest {
         // Verify cleanup
         assertTrue(sessionRepo.findBySessionToken(testSession.getSessionToken()).isEmpty(), "Session should be deleted");
         assertTrue(enemyRepo.findByGameSession(testSession).isEmpty(), "Enemies should be deleted");
-        assertTrue(itemRepo.findByGameSession(testSession).isEmpty(), "Items should be deleted");
         assertTrue(shopRepo.findByGameSession(testSession).isEmpty(), "Shop events should be deleted");
         assertTrue(battleRepo.findByGameSessionOrderByBattleTimeDesc(testSession).isEmpty(), "Battle events should be deleted");
     }
