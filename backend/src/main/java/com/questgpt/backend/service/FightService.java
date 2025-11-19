@@ -12,12 +12,10 @@ import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.BattleEvent;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.entity.ShopEvent;
 import com.questgpt.backend.repository.BattleEventRepository;
 import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
-import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 import com.questgpt.backend.util.Mappers;
 
@@ -34,18 +32,15 @@ public class FightService {
     private final GameSessionRepository sessionRepo;
     private final EnemyRepository enemyRepo;
     private final BattleEventRepository battleRepo;
-    private final ItemRepository itemRepo;
     private final ShopEventRepository shopRepo;
     
     public FightService(GameSessionRepository sessionRepo,
                        EnemyRepository enemyRepo,
                        BattleEventRepository battleRepo,
-                       ItemRepository itemRepo,
                        ShopEventRepository shopRepo) {
         this.sessionRepo = sessionRepo;
         this.enemyRepo = enemyRepo;
         this.battleRepo = battleRepo;
-        this.itemRepo = itemRepo;
         this.shopRepo = shopRepo;
     }
     
@@ -86,14 +81,14 @@ public class FightService {
             messages.add("Defeat! You were defeated by " + currentEnemy.getName());
             session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
             
-            // Retrieve inventory before cleanup for the final view
-            List<Item> inventory = itemRepo.findByGameSession(session);
+            // Retrieve inventory before cleanup for the final view (not needed, embedded in session now)
+            // List<Item> inventory = itemRepo.findByGameSession(session);
             
             // Clean up session data
             cleanupSession(session);
             
             // Return final view with GAME_OVER phase
-            return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
+            return Mappers.toSessionView(session, messages, null, currentEnemy);
         }
         
         // 6. Record battle event if battle concluded
@@ -112,8 +107,7 @@ public class FightService {
         // Save updated session state
         sessionRepo.save(session);
         
-        List<Item> inventory = itemRepo.findByGameSession(session);
-        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
+        return Mappers.toSessionView(session, messages, null, currentEnemy);
     }
     
     private void cleanupSession(GameSession session) {
@@ -121,9 +115,7 @@ public class FightService {
         List<BattleEvent> battles = battleRepo.findByGameSessionOrderByBattleTimeDesc(session);
         battleRepo.deleteAll(battles);
         
-        // 2. Delete Items (references Session and ShopEvent)
-        List<Item> items = itemRepo.findByGameSession(session);
-        itemRepo.deleteAll(items);
+        // 2. (Removed) Delete Items
         
         // 3. Delete ShopEvents (references Session)
         List<ShopEvent> shops = shopRepo.findByGameSession(session);
@@ -152,10 +144,9 @@ public class FightService {
         sessionRepo.save(session);
         
         Enemy currentEnemy = getOrSpawnEnemy(session);
-        List<Item> inventory = itemRepo.findByGameSession(session);
         List<String> messages = buildFightStatusMessages(session, currentEnemy);
         
-        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
+        return Mappers.toSessionView(session, messages, null, currentEnemy);
     }
     
     /**
