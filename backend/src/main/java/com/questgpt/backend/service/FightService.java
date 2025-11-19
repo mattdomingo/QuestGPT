@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +35,9 @@ public class FightService {
     private final BattleEventRepository battleRepo;
     private final ShopEventRepository shopRepo;
     
+    @Autowired
+    private FightService self; // Self-inject to call transactional methods
+
     public FightService(GameSessionRepository sessionRepo,
                        EnemyRepository enemyRepo,
                        BattleEventRepository battleRepo,
@@ -96,7 +100,9 @@ public class FightService {
             // Calculate total damage dealt and taken during battle
             int damageDealt = currentEnemy.getHp() <= 0 ? 100 : 50; // Placeholder calculation
             int damageTaken = session.getMaxHp() - session.getCurrentHp();
-            recordBattle(session, currentEnemy, damageDealt, damageTaken, playerWon);
+            
+            // Use self-reference to ensure transactional proxy is used
+            self.recordBattle(session, currentEnemy, damageDealt, damageTaken, playerWon);
             
             if (playerWon) {
                 // Transition to reward phase after victory
@@ -288,7 +294,10 @@ public class FightService {
         
         // 2. Calculate coins earned
         // Player gets coins only if they won
-        int coinsEarned = victory ? (enemy.getCoins() == null ? 0 : enemy.getCoins()) : 0;
+        int coinsEarned = 0;
+        if (victory && enemy.getCoins() != null) {
+            coinsEarned = enemy.getCoins();
+        }
         
         // 3. Update session stats (enemies_defeated, coins)
         if (victory) {
@@ -297,7 +306,8 @@ public class FightService {
             session.setEnemiesDefeated(defeated + 1);
             
             // Award coins to player
-            int currentCoins = session.getCoins() == null ? 0 : session.getCoins();
+            Integer coins = session.getCoins();
+            int currentCoins = (coins != null) ? coins : 0;
             session.setCoins(currentCoins + coinsEarned);
             
             // Check if player should level up (every 3 enemies)
