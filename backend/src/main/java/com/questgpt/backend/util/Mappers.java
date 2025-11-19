@@ -1,15 +1,15 @@
 package com.questgpt.backend.util;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.entity.Item;
-import com.questgpt.backend.entity.ItemStats;
 import com.questgpt.backend.entity.ShopEvent;
+import com.questgpt.backend.util.ItemFactory.ItemAttributes;
+import com.questgpt.backend.util.ItemFactory.ItemType;
 
 /**
  * Central place to convert entities to frontend-friendly DTOs (SessionView)
@@ -21,31 +21,16 @@ public final class Mappers {
 
     /**
      * Convert current game session and messages into a frontend-friendly snapshot (SessionView)
-     * 
-     * @param session Game session entity
-     * @param messages List of narrative messages to display
-     * @param inventory Player's inventory items
-     * @param storeItems Available store items (if in shop)
-     * @param currentEnemy Current enemy being fought (null if not in combat)
-     * @return SessionView DTO ready for frontend
      */
-    public static SessionView toSessionView(GameSession session, List<String> messages, List<Item> inventory, List<SessionView.ItemView> storeItems, Enemy currentEnemy){
-        return toSessionView(session, messages, inventory, storeItems, currentEnemy, null);
+    public static SessionView toSessionView(GameSession session, List<String> messages, List<SessionView.ItemView> storeItems, Enemy currentEnemy){
+        return toSessionView(session, messages, storeItems, currentEnemy, null);
     }
 
     /**
      * Convert current game session and messages into a frontend-friendly snapshot (SessionView)
      * Overload with ShopEvent for NPC information
-     * 
-     * @param session Game session entity
-     * @param messages List of narrative messages to display
-     * @param inventory Player's inventory items
-     * @param storeItems Available store items (if in shop)
-     * @param currentEnemy Current enemy being fought (null if not in combat)
-     * @param currentShop Current shop event (null if not in shop)
-     * @return SessionView DTO ready for frontend
      */
-    public static SessionView toSessionView(GameSession session, List<String> messages, List<Item> inventory, List<SessionView.ItemView> storeItems, Enemy currentEnemy, ShopEvent currentShop){
+    public static SessionView toSessionView(GameSession session, List<String> messages, List<SessionView.ItemView> storeItems, Enemy currentEnemy, ShopEvent currentShop){
 
         SessionView view = new SessionView();
 
@@ -84,16 +69,24 @@ public final class Mappers {
             view.setNpcDescription(null);
         }
 
-        //inventory (list of entity -> list of DTO)
-        List<SessionView.ItemView> inv = inventory!= null ?
-            inventory.stream()
-                .filter(item -> item != null)
-                .map(Mappers::fromItemEntity) //convert each Item to SessionView.ItemView (frontend friendly dto)
-                .collect(Collectors.toList())
-            : Collections.emptyList();
+        //inventory - Generated from GameSession item levels
+        List<SessionView.ItemView> inv = new ArrayList<>();
+        if (session.getBuildType() != null) {
+            // Weapon
+            ItemAttributes weapon = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.WEAPON, session.getWeaponLevel());
+            inv.add(toItemView(0L, weapon.getName(), "WEAPON", 0, weapon.getDescription(), 1));
+            
+            // Armor
+            ItemAttributes armor = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.ARMOR, session.getArmorLevel());
+            inv.add(toItemView(1L, armor.getName(), "ARMOR", 0, armor.getDescription(), 1));
+            
+            // Gem
+            ItemAttributes gem = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.GEM, session.getGemLevel());
+            inv.add(toItemView(2L, gem.getName(), "GEM", 0, gem.getDescription(), 1));
+        }
         view.setInventory(inv);
 
-        // store items (will already be converted to DTOs by StoreService)
+        // store items 
         view.setStoreItems(storeItems != null ? storeItems : Collections.emptyList());
 
         //messages
@@ -103,42 +96,7 @@ public final class Mappers {
     }
 
     /**
-     * Convert Item entity to frontend-friendly DTO
-     */
-    public static SessionView.ItemView fromItemEntity(Item item){
-        if(item == null || item.getItemStats() == null) return null;
-
-        ItemStats stats = item.getItemStats();
-        return new SessionView.ItemView(
-            item.getId(),
-            stats.getItemName(),
-            stats.getItemType(),
-            item.getPricePaid(),
-            stats.getDescription(),
-            1 // Items don't stack - each is unique instance
-        );
-    }
-
-    /**
-     * Convert ItemStats template to frontend-friendly DTO
-     * Used for displaying store inventory
-     */
-    public static SessionView.ItemView fromItemStatsEntity(ItemStats stats){
-        if(stats == null) return null;
-
-        return new SessionView.ItemView(
-            stats.getId(),
-            stats.getItemName(),
-            stats.getItemType(),
-            stats.getBaseCost(),
-            stats.getDescription(),
-            1 //default quantity 1 for store items
-        );
-    }
-
-    /**
-     * ItemView builder for convenince
-     * to be called in Service files
+     * ItemView builder for convenience
      */
     public static SessionView.ItemView toItemView(Long id, String name, String kind, int price, String description, int quantity){
         return new SessionView.ItemView(id, name, kind, price, description, quantity);
@@ -151,6 +109,4 @@ public final class Mappers {
     private static int safeInt(Integer n){
         return n == null ? 0 : n;
     }
-
-
 }
