@@ -85,24 +85,16 @@ Story Ideas:
             - Scenario 2: User fails to complete challenges -> User faces consequence (stat decrease, loss of item, etc)
 
 Fight Sequence Ideas:
-    1. AI repeatedly generates random key on keyboard that user must press in a specified amount of time (faster build types have longer amount of time than slower build types)
-        - If player hits the right key before time is up, the user's current Damage is subtracted from the enemy's HP
-        - If player hits wrong key, or fails to hit it before time is up, the enemy's Damage is subtracted from the user's HP
-        - If enemy's HP reaches 0, -> ends Fight Phase and initiates Reward Phase
-        - If player's HP reaches 0, -> ends Fight Phase and initiates Game Over Phase
-    2. User prompts with action command (Attack, Dodge, Rest, Switch Weapon, etc) and AI responds accordingly
-        - Think of the AI playing as the enemy. Each 'round' both the user and the AI choose an action, and, depending on the choices, either the Player or the Enemy lose HP equal to the others Damage
-        - Player and Enemy have Stamina stat (can be implemented in character creation) that goes down when they Attack or Dodge and goes up when they Rest
-        - When Stamina stat reaches 0, the Player/Enemy (depending) must Rest to regain Stamina
-        - Enemies do not have the option to Switch Weapon
+    1. User prompts with action command (Attack, Dodge, Rest) and Enemy always attacks
+        - Player has Stamina stat (can be implemented in character creation) that goes down when they Attack or Dodge and goes up when they Rest
+        - When Stamina stat reaches 0, the Player must Rest to regain Stamina (user will receive error message if they try anything else)
         - If enemy's HP reaches 0, -> ends Fight Phase and initiates Reward Phase
         - If player's HP reaches 0, -> ends Fight Phase and initiates Game Over Phase
 
-        - Here are some possible choices and their outcomes:
-            - Player chooses Attack, Enemy chooses Rest -> Player's Damage is subtracted from Enemy's HP, Player's Stamina decreases.
-            - Player chooses Dodge, Enemy chooses Attack -> Neither opponent lose HP. Both opponents' Stamina decreases.
-            - Player chooses Switch Weapon, Enemy chooses Attack -> Enemy's Damage is subtracted from Player's HP. Player's inventory is displayed and Player may select a new weapon.
-            - Player chooses Attack, Enemy chooses Attack -> Both Player's and Enemy's Damage is subtracted from the other's HP
+        - Here are some possible choices and their outcomes (remember, Enemy always attacks):
+            - Player chooses Attack -> Player's Damage is subtracted from Enemy's HP, Player's Stamina decreases, Player's HP decreases by Enemy's damage.
+            - Player chooses Dodge -> Neither opponent lose HP. Player's stamina decreases.
+            - Player chooses Rest -> Player's HP decreases by Enemy's damage, Player's stamina increases.
 
 
 

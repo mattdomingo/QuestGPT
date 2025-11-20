@@ -19,15 +19,28 @@ import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 import com.questgpt.backend.util.Mappers;
 
-
 /**
  * FightService.java
  * 
  * Service layer for handling fight/battle workflows
  * Manages enemy spawning, battle processing, and battle event recording
+ * 
+ * Fight Mechanics:
+ * - Player has three actions: ATTACK, DODGE, REST
+ * - Enemy ALWAYS attacks every turn
+ * - Stamina management: Attack costs 10, Dodge costs 5, Rest recovers 20
+ * - Player damage is base damage + weapon bonus
+ * - Player HP is base HP + armor bonus
+ * - Victory when enemy HP reaches 0
+ * - Defeat when player HP reaches 0
  */
 @Service
 public class FightService {
+    
+    // Stamina costs
+    private static final int ATTACK_STAMINA_COST = 10;
+    private static final int DODGE_STAMINA_COST = 5;
+    private static final int REST_STAMINA_GAIN = 20;
     
     private final GameSessionRepository sessionRepo;
     private final EnemyRepository enemyRepo;
@@ -48,7 +61,7 @@ public class FightService {
      * Handle a fight action command from the player
      * 
      * @param token Session token for authentication
-     * @param command Fight command (ATTACK, DODGE, REST, SWITCH_WEAPON)
+     * @param command Fight command (ATTACK, DODGE, REST)
      * @return SessionView with updated game state
      */
     @Transactional
@@ -64,69 +77,217 @@ public class FightService {
         
         Enemy currentEnemy = getOrSpawnEnemy(session);
         
-        processBattle(session, currentEnemy, command);
-        List<String> messages = buildFightStatusMessages(session, currentEnemy);
+        // Calculate actual player damage with equipment bonuses
+        int actualPlayerDamage = calculatePlayerDamage(session);
         
-        // 5. Check for victory/defeat
+        // Process battle turn
+        List<String> turnMessages = processBattleTurn(session, currentEnemy, command, actualPlayerDamage);
+        
+        // Build complete status messages
+        List<String> messages = new ArrayList<>();
+        messages.addAll(turnMessages);
+        messages.addAll(buildFightStatusMessages(session, currentEnemy));
+        
+        // Check for victory/defeat
         boolean battleEnded = false;
         boolean playerWon = false;
         
         if (currentEnemy.getHp() <= 0) {
             battleEnded = true;
             playerWon = true;
-            messages.add("Victory! You defeated " + currentEnemy.getName());
+            messages.add("Victory! You defeated " + currentEnemy.getName() + "!");
+            messages.add("You earned " + currentEnemy.getCoins() + " coins!");
         } else if (session.getCurrentHp() <= 0) {
             battleEnded = true;
             playerWon = false;
-            messages.add("Defeat! You were defeated by " + currentEnemy.getName());
+            messages.add("Defeat! You were defeated by " + currentEnemy.getName() + "...");
             session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
-            
-            // Retrieve inventory before cleanup for the final view (not needed, embedded in session now)
-            // List<Item> inventory = itemRepo.findByGameSession(session);
-            
-            // Clean up session data
-            cleanupSession(session);
-            
-            // Return final view with GAME_OVER phase
-            return Mappers.toSessionView(session, messages, null, currentEnemy);
         }
         
-        // 6. Record battle event if battle concluded
+        // Record battle event if battle concluded
         if (battleEnded) {
-            // Calculate total damage dealt and taken during battle
-            int damageDealt = currentEnemy.getHp() <= 0 ? 100 : 50; // Placeholder calculation
-            int damageTaken = session.getMaxHp() - session.getCurrentHp();
-            recordBattle(session, currentEnemy, damageDealt, damageTaken, playerWon);
+            int totalDamageDealt = currentEnemy.getHp() <= 0 ? 
+                (enemyRepo.findById(currentEnemy.getId()).get().getHp()) : 0;
+            int totalDamageTaken = session.getMaxHp() - session.getCurrentHp();
+            recordBattle(session, currentEnemy, totalDamageDealt, totalDamageTaken, playerWon);
             
             if (playerWon) {
-                // Transition to reward phase after victory
                 session.setCurrentPhase(GameSession.GamePhase.REWARD);
             }
         }
         
-        // Save updated session state
         sessionRepo.save(session);
         
-        return Mappers.toSessionView(session, messages, null, currentEnemy);
+        List<Item> inventory = itemRepo.findByGameSession(session);
+        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
     }
     
-    private void cleanupSession(GameSession session) {
-        // 1. Delete BattleEvents (references Session and Enemy)
-        List<BattleEvent> battles = battleRepo.findByGameSessionOrderByBattleTimeDesc(session);
-        battleRepo.deleteAll(battles);
+    /**
+     * Calculate player's total damage including equipped weapon bonuses
+     */
+    private int calculatePlayerDamage(GameSession session) {
+        int baseDamage = session.getDamage();
         
-        // 2. (Removed) Delete Items
+        // Get equipped weapon
+        List<Item> equippedWeapons = itemRepo.findByGameSessionAndEquipped(session, true);
         
-        // 3. Delete ShopEvents (references Session)
-        List<ShopEvent> shops = shopRepo.findByGameSession(session);
-        shopRepo.deleteAll(shops);
+        int weaponBonus = 0;
+        for (Item item : equippedWeapons) {
+            if ("WEAPON".equalsIgnoreCase(item.getItemStats().getItemType())) {
+                weaponBonus += item.getItemStats().getDamageBonus();
+            }
+        }
         
-        // 4. Delete Enemies (references Session)
-        List<Enemy> enemies = enemyRepo.findByGameSession(session);
-        enemyRepo.deleteAll(enemies);
+        return baseDamage + weaponBonus;
+    }
+    
+    /**
+     * Calculate player's maximum HP including equipped armor bonuses
+     */
+    private int calculatePlayerMaxHp(GameSession session) {
+        int baseMaxHp = session.getMaxHp();
         
-        // 5. Delete GameSession
-        sessionRepo.delete(session);
+        // Get equipped armor
+        List<Item> equippedArmor = itemRepo.findByGameSessionAndEquipped(session, true);
+        
+        int armorBonus = 0;
+        for (Item item : equippedArmor) {
+            if ("ARMOR".equalsIgnoreCase(item.getItemStats().getItemType())) {
+                armorBonus += item.getItemStats().getHpBonus();
+            }
+        }
+        
+        // Update session's max HP if armor is equipped
+        int newMaxHp = baseMaxHp + armorBonus;
+        if (newMaxHp != session.getMaxHp()) {
+            session.setMaxHp(newMaxHp);
+            // Adjust current HP proportionally if needed
+            if (session.getCurrentHp() > newMaxHp) {
+                session.setCurrentHp(newMaxHp);
+            }
+        }
+        
+        return newMaxHp;
+    }
+    
+    /**
+     * Process a single turn of battle
+     * Player takes action, then enemy ALWAYS attacks
+     * 
+     * @param session The game session
+     * @param enemy The current enemy
+     * @param command The player's action
+     * @param playerDamage Player's actual damage (including equipment)
+     * @return List of messages describing what happened this turn
+     */
+    private List<String> processBattleTurn(GameSession session, Enemy enemy, 
+                                           FightCommand command, int playerDamage) {
+        List<String> messages = new ArrayList<>();
+        
+        // Recalculate max HP with equipment bonuses
+        calculatePlayerMaxHp(session);
+        
+        boolean playerDodged = false;
+        
+        // Execute player action
+        switch (command.getAction()) {
+            case ATTACK:
+                // Check stamina
+                if (session.getCurrentStamina() < ATTACK_STAMINA_COST) {
+                    messages.add("Not enough stamina to attack! You must rest.");
+                    messages.add("You are forced to rest due to exhaustion...");
+                    // Force rest
+                    int newStamina = Math.min(
+                        session.getCurrentStamina() + REST_STAMINA_GAIN, 
+                        session.getMaxStamina()
+                    );
+                    session.setCurrentStamina(newStamina);
+                    messages.add("Recovered " + REST_STAMINA_GAIN + " stamina (now: " + 
+                               newStamina + "/" + session.getMaxStamina() + ")");
+                } else {
+                    // Player attacks
+                    enemy.setHp(enemy.getHp() - playerDamage);
+                    session.setCurrentStamina(session.getCurrentStamina() - ATTACK_STAMINA_COST);
+                    
+                    messages.add("You attack " + enemy.getName() + " for " + 
+                               playerDamage + " damage!");
+                    messages.add("Stamina: " + session.getCurrentStamina() + 
+                               "/" + session.getMaxStamina());
+                }
+                break;
+                
+            case DODGE:
+                // Check stamina
+                if (session.getCurrentStamina() < DODGE_STAMINA_COST) {
+                    messages.add("Not enough stamina to dodge! You must rest.");
+                    messages.add("You are forced to rest due to exhaustion...");
+                    // Force rest
+                    int newStamina = Math.min(
+                        session.getCurrentStamina() + REST_STAMINA_GAIN, 
+                        session.getMaxStamina()
+                    );
+                    session.setCurrentStamina(newStamina);
+                    messages.add("Recovered " + REST_STAMINA_GAIN + " stamina (now: " + 
+                               newStamina + "/" + session.getMaxStamina() + ")");
+                } else {
+                    // Player dodges
+                    playerDodged = true;
+                    session.setCurrentStamina(session.getCurrentStamina() - DODGE_STAMINA_COST);
+                    messages.add("You prepare to dodge the next attack!");
+                    messages.add("Stamina: " + session.getCurrentStamina() + 
+                               "/" + session.getMaxStamina());
+                }
+                break;
+                
+            case REST:
+                // Player rests
+                int staminaRecovered = Math.min(
+                    session.getCurrentStamina() + REST_STAMINA_GAIN, 
+                    session.getMaxStamina()
+                ) - session.getCurrentStamina();
+                
+                session.setCurrentStamina(
+                    Math.min(session.getCurrentStamina() + REST_STAMINA_GAIN, 
+                           session.getMaxStamina())
+                );
+                
+                messages.add("You rest to recover stamina...");
+                messages.add("Recovered " + staminaRecovered + " stamina (now: " + 
+                           session.getCurrentStamina() + "/" + session.getMaxStamina() + ")");
+                break;
+                
+            case SWITCH_WEAPON:
+                // TODO: Implement weapon switching
+                messages.add("Weapon switching not yet implemented");
+                break;
+        }
+        
+        // Enemy ALWAYS attacks (if still alive)
+        if (enemy.getHp() > 0) {
+            int enemyDamage = enemy.getDamage();
+            
+            if (playerDodged) {
+                messages.add("You successfully dodged " + enemy.getName() + "'s attack!");
+            } else {
+                session.setCurrentHp(session.getCurrentHp() - enemyDamage);
+                messages.add(enemy.getName() + " attacks you for " + 
+                           enemyDamage + " damage!");
+            }
+        }
+        
+        // Ensure HP doesn't go below 0
+        if (session.getCurrentHp() < 0) {
+            session.setCurrentHp(0);
+        }
+        if (enemy.getHp() < 0) {
+            enemy.setHp(0);
+        }
+        
+        // Save updated states
+        enemyRepo.save(enemy);
+        sessionRepo.save(session);
+        
+        return messages;
     }
     
     /**
@@ -144,7 +305,16 @@ public class FightService {
         sessionRepo.save(session);
         
         Enemy currentEnemy = getOrSpawnEnemy(session);
-        List<String> messages = buildFightStatusMessages(session, currentEnemy);
+        List<Item> inventory = itemRepo.findByGameSession(session);
+        
+        List<String> messages = new ArrayList<>();
+        messages.add("A wild " + currentEnemy.getName() + " appears!");
+        messages.addAll(buildFightStatusMessages(session, currentEnemy));
+        messages.add("");
+        messages.add("Choose your action:");
+        messages.add("• 'attack' - Deal damage (costs 10 stamina)");
+        messages.add("• 'dodge' - Avoid enemy's attack (costs 5 stamina)");
+        messages.add("• 'rest' - Recover 20 stamina");
         
         return Mappers.toSessionView(session, messages, null, currentEnemy);
     }
@@ -157,117 +327,22 @@ public class FightService {
      */
     @Transactional
     public Enemy spawnEnemy(GameSession session) {
-        // 1. Generate enemy stats based on player level
-        // Scale enemy difficulty with player progression
         int playerLevel = session.getLevel();
         
         // Base stats scale with level
-        int enemyHp = 50 + (playerLevel * 10); // HP increases by 10 per level
-        int enemyDamage = 10 + (playerLevel * 2); // Damage increases by 2 per level
-        int enemySpeed = 8 + (playerLevel * 1); // Speed increases by 1 per level
-        int enemyStamina = 100; // Fixed stamina for now
-        int coinReward = 20 + (playerLevel * 5); // Coin reward scales with level
+        int enemyHp = 50 + (playerLevel * 10);
+        int enemyDamage = 10 + (playerLevel * 2);
+        int enemySpeed = 8 + (playerLevel * 1);
+        int enemyStamina = 100;
+        int coinReward = 20 + (playerLevel * 5);
         
-        // Simple enemy name based on level
+        // Enemy name based on level
         String enemyName = "Level " + playerLevel + " Monster";
         
-        // 2. Create Enemy entity linked to session
-        // This enemy belongs to this specific game session
-        Enemy enemy = new Enemy(enemyName, enemyHp, enemyStamina, enemyDamage, enemySpeed, coinReward, session);
+        Enemy enemy = new Enemy(enemyName, enemyHp, enemyStamina, enemyDamage, 
+                               enemySpeed, coinReward, session);
         
-        // 3. Save and return enemy
-        // Persist to database so it can be referenced later
         return enemyRepo.save(enemy);
-    }
-    
-    /**
-     * TODO: Improve fight mechanics
-     * Process a single turn of battle between player and enemy
-     * 
-     * @param session The game session
-     * @param enemy The current enemy
-     * @param command The player's action
-     */
-    @Transactional
-    public void processBattle(GameSession session, Enemy enemy, FightCommand command) {
-        // 1. Execute player action (attack, dodge, rest, etc.)
-        switch (command.getAction()) {
-            case ATTACK:
-                // Player attacks enemy
-                // Check if player has enough stamina (attacks cost 10 stamina)
-                if (session.getCurrentStamina() >= 10) {
-                    // Deal damage to enemy based on player's damage stat
-                    int damageDealt = session.getDamage();
-                    enemy.setHp(enemy.getHp() - damageDealt);
-                    
-                    // Consume stamina for attack
-                    session.setCurrentStamina(session.getCurrentStamina() - 10);
-                } else {
-                    // Not enough stamina - attack fails
-                    // Player still loses turn but no damage is dealt
-                }
-                break;
-                
-            case DODGE:
-                // Player attempts to dodge next attack
-                // Dodging costs stamina but reduces damage taken
-                if (session.getCurrentStamina() >= 5) {
-                    session.setCurrentStamina(session.getCurrentStamina() - 5);
-                    // Reduce incoming damage by 50% (handled in enemy turn)
-                }
-                break;
-                
-            case REST:
-                // Player rests to recover stamina and small HP
-                // Recover 20 stamina (don't exceed max)
-                int newStamina = Math.min(session.getCurrentStamina() + 20, session.getMaxStamina());
-                session.setCurrentStamina(newStamina);
-                
-                // Recover 5 HP (don't exceed max)
-                int newHp = Math.min(session.getCurrentHp() + 5, session.getMaxHp());
-                session.setCurrentHp(newHp);
-                break;
-                
-            case SWITCH_WEAPON:
-                // Player switches to different weapon
-                // TODO: get rid of this or figure out a equip function
-                // For now, this is a placeholder action
-                break;
-        }
-        
-        // 2. Enemy takes turn (if still alive)
-        if (enemy.getHp() > 0) {
-            // Check if enemy has stamina to attack
-            if (enemy.getStamina() >= 10) {
-                // Enemy attacks player
-                int enemyDamage = enemy.getDamage();
-                
-                // Reduce damage if player dodged
-                if (command.getAction() == FightCommand.FightAction.DODGE) {
-                    enemyDamage = enemyDamage / 2; // 50% damage reduction
-                }
-                
-                // Apply damage to player
-                session.setCurrentHp(session.getCurrentHp() - enemyDamage);
-                
-                // Enemy consumes stamina
-                enemy.setStamina(enemy.getStamina() - 10);
-            } else {
-                // Enemy rests to recover stamina
-                enemy.setStamina(Math.min(enemy.getStamina() + 15, 100));
-            }
-        }
-        
-        if (session.getCurrentHp() < 0) {
-            session.setCurrentHp(0);
-        }
-        if (enemy.getHp() < 0) {
-            enemy.setHp(0);
-        }
-        
-        // Save updated states
-        enemyRepo.save(enemy);
-        sessionRepo.save(session);
     }
     
     /**
@@ -283,30 +358,23 @@ public class FightService {
     @Transactional
     public BattleEvent recordBattle(GameSession session, Enemy enemy, 
                                    int damageDealt, int damageTaken, boolean victory) {
-        // 1. Create BattleEvent with all stats
-        // This records the battle for history/statistics
-        
-        // 2. Calculate coins earned
-        // Player gets coins only if they won
+        // Calculate coins earned
         int coinsEarned = victory ? (enemy.getCoins() == null ? 0 : enemy.getCoins()) : 0;
         
-        // 3. Update session stats (enemies_defeated, coins)
+        // Update session stats
         if (victory) {
-            // Increment enemies defeated counter
             int defeated = session.getEnemiesDefeated() == null ? 0 : session.getEnemiesDefeated();
             session.setEnemiesDefeated(defeated + 1);
             
-            // Award coins to player
             int currentCoins = session.getCoins() == null ? 0 : session.getCoins();
             session.setCoins(currentCoins + coinsEarned);
             
-            // Check if player should level up (every 3 enemies)
+            // Level up every 3 enemies
             if (session.getEnemiesDefeated() % 3 == 0) {
                 session.setLevel(session.getLevel() + 1);
             }
         }
         
-        // Create battle event record
         BattleEvent battleEvent = new BattleEvent(
             session,
             enemy,
@@ -316,11 +384,13 @@ public class FightService {
             coinsEarned
         );
         
-        // 4. Save and return BattleEvent
-        // Persist battle record to database for history tracking
         sessionRepo.save(session);
         return battleRepo.save(battleEvent);
     }
+    
+    /**
+     * Get current enemy or spawn new one if none exists
+     */
     private Enemy getOrSpawnEnemy(GameSession session) {
         return enemyRepo.findByGameSession(session).stream()
             .filter(e -> e.getHp() > 0)
@@ -328,14 +398,24 @@ public class FightService {
             .orElseGet(() -> spawnEnemy(session));
     }
     
+    /**
+     * Build status messages showing current battle state
+     */
     private List<String> buildFightStatusMessages(GameSession session, Enemy enemy) {
         List<String> status = new ArrayList<>();
-        status.add(enemy.getName() + " squares off against you.");
+        
         int enemyHp = enemy.getHp() == null ? 0 : enemy.getHp();
         int playerHp = session.getCurrentHp() == null ? 0 : session.getCurrentHp();
-        status.add("Enemy HP: " + Math.max(enemyHp, 0));
-        status.add("Your HP: " + Math.max(playerHp, 0));
+        
+        status.add("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        status.add("BATTLE STATUS");
+        status.add("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        status.add("Your HP: " + Math.max(playerHp, 0) + "/" + session.getMaxHp());
+        status.add("Your Stamina: " + session.getCurrentStamina() + "/" + session.getMaxStamina());
+        status.add("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        status.add(enemy.getName() + " HP: " + Math.max(enemyHp, 0));
+        status.add("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
+        
         return status;
     }
 }
-
