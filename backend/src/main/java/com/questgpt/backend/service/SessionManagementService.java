@@ -31,6 +31,7 @@ import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
 import com.questgpt.backend.entity.ShopEvent;
+import com.questgpt.backend.repository.BattleEventRepository;
 import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
@@ -43,14 +44,17 @@ public class SessionManagementService {
     private final GameSessionRepository sessionRepository;
     private final EnemyRepository enemyRepository;
     private final ShopEventRepository shopEventRepository;
+    private final BattleEventRepository battleEventRepository;
     private StoreService storeService;  // Lazy-loaded to avoid circular dependency
     
     public SessionManagementService(GameSessionRepository sessionRepository,
                                    EnemyRepository enemyRepository,
-                                   ShopEventRepository shopEventRepository) {
+                                   ShopEventRepository shopEventRepository,
+                                   BattleEventRepository battleEventRepository) {
         this.sessionRepository = sessionRepository;
         this.enemyRepository = enemyRepository;
         this.shopEventRepository = shopEventRepository;
+        this.battleEventRepository = battleEventRepository;
     }
     
     /**
@@ -218,6 +222,35 @@ public class SessionManagementService {
         }
         
         return messages;
+    }
+    
+    /**
+     * Clean up all session data when player is defeated or session needs to be terminated
+     * Deletes related entities in correct order to avoid foreign key violations
+     * 
+     * IMPORTANT: This method must be called within a @Transactional context
+     * 
+     * Deletion order:
+     * 1. BattleEvents (references Session and Enemy)
+     * 2. ShopEvents (references Session)
+     * 3. Enemies (references Session)
+     * 4. GameSession (parent entity)
+     * 
+     * @param session The game session to clean up
+     */
+    @Transactional
+    public void cleanupSession(GameSession session) {
+        // 1. Delete BattleEvents (references Session and Enemy)
+        battleEventRepository.deleteAll(battleEventRepository.findByGameSessionOrderByBattleTimeDesc(session));
+        
+        // 2. Delete ShopEvents (references Session)
+        shopEventRepository.deleteAll(shopEventRepository.findByGameSession(session));
+        
+        // 3. Delete Enemies (references Session)
+        enemyRepository.deleteAll(enemyRepository.findByGameSession(session));
+        
+        // 4. Delete GameSession
+        sessionRepository.delete(session);
     }
 }
 

@@ -16,8 +16,16 @@ import jakarta.persistence.Table;
  * Represents one row in enemies table
  * Persisting enemy data
  * Keeps track of enemy types in the game (per session)
- * Could consider using buildTypes for enemies
- * Consider adding level to scale difficulty
+ * 
+ * Note: Stamina and Speed fields were removed as they were not used in combat mechanics.
+ * - Stamina: Enemies always attack regardless of stamina
+ * - Speed: Turn order is fixed (player acts first, then enemy)
+ * 
+ * These could be re-added in the future if combat mechanics are expanded to include:
+ * - Enemy stamina management (limiting enemy attacks)
+ * - Speed-based turn order (faster combatants act first)
+ * 
+ * Database migration note: Remove stamina and speed columns from enemies table
  */
 @Entity
 @Table(name = "enemies")
@@ -35,17 +43,9 @@ public class Enemy {
     @Column(nullable = false)
     private Integer hp;
 
-    //enemy stamina
-    @Column(nullable = false)
-    private Integer stamina;
-
     //enemy damage
     @Column(nullable = false)
     private Integer damage;
-
-    //enemy speed
-    @Column(nullable = false)
-    private Integer speed;
 
     //how many coins the enemy gives when defeated
     @Column(nullable = false)
@@ -60,12 +60,10 @@ public class Enemy {
     //constructors
     public Enemy(){}
 
-    public Enemy(String name, Integer hp, Integer stamina, Integer damage, Integer speed, Integer coins, GameSession gameSession) {
+    public Enemy(String name, Integer hp, Integer damage, Integer coins, GameSession gameSession) {
         this.name = name;
         this.hp = hp;
-        this.stamina = stamina;
         this.damage = damage;
-        this.speed = speed;
         this.coins = coins;
         this.gameSession = gameSession;
     }
@@ -92,25 +90,11 @@ public class Enemy {
         this.hp = hp;
     }
 
-    public Integer getStamina() {
-        return stamina;
-    }
-    public void setStamina(Integer stamina) {
-        this.stamina = stamina;
-    }
-
     public Integer getDamage() {
         return damage;
     }
     public void setDamage(Integer damage) {
         this.damage = damage;
-    }
-
-    public Integer getSpeed() {
-        return speed;
-    }
-    public void setSpeed(Integer speed) {
-        this.speed = speed;
     }
 
     public Integer getCoins() {
