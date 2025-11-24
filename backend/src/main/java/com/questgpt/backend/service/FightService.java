@@ -118,56 +118,25 @@ public class FightService {
         
         sessionRepo.save(session);
         
-        List<Item> inventory = itemRepo.findByGameSession(session);
-        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), currentEnemy);
+        return Mappers.toSessionView(session, messages, null, currentEnemy);
     }
     
     /**
      * Calculate player's total damage including equipped weapon bonuses
      */
     private int calculatePlayerDamage(GameSession session) {
-        int baseDamage = session.getDamage();
-        
-        // Get equipped weapon
-        List<Item> equippedWeapons = itemRepo.findByGameSessionAndEquipped(session, true);
-        
-        int weaponBonus = 0;
-        for (Item item : equippedWeapons) {
-            if ("WEAPON".equalsIgnoreCase(item.getItemStats().getItemType())) {
-                weaponBonus += item.getItemStats().getDamageBonus();
-            }
-        }
-        
-        return baseDamage + weaponBonus;
+        // Damage is now calculated from base damage + weapon level bonuses
+        // The GameSession entity stores weaponLevel which is used in damage calculation
+        return session.getDamage();
     }
     
     /**
      * Calculate player's maximum HP including equipped armor bonuses
      */
     private int calculatePlayerMaxHp(GameSession session) {
-        int baseMaxHp = session.getMaxHp();
-        
-        // Get equipped armor
-        List<Item> equippedArmor = itemRepo.findByGameSessionAndEquipped(session, true);
-        
-        int armorBonus = 0;
-        for (Item item : equippedArmor) {
-            if ("ARMOR".equalsIgnoreCase(item.getItemStats().getItemType())) {
-                armorBonus += item.getItemStats().getHpBonus();
-            }
-        }
-        
-        // Update session's max HP if armor is equipped
-        int newMaxHp = baseMaxHp + armorBonus;
-        if (newMaxHp != session.getMaxHp()) {
-            session.setMaxHp(newMaxHp);
-            // Adjust current HP proportionally if needed
-            if (session.getCurrentHp() > newMaxHp) {
-                session.setCurrentHp(newMaxHp);
-            }
-        }
-        
-        return newMaxHp;
+        // Max HP is now stored directly in GameSession with armor level bonuses applied
+        // The GameSession entity stores armorLevel which is used in HP calculation
+        return session.getMaxHp();
     }
     
     /**
@@ -305,7 +274,6 @@ public class FightService {
         sessionRepo.save(session);
         
         Enemy currentEnemy = getOrSpawnEnemy(session);
-        List<Item> inventory = itemRepo.findByGameSession(session);
         
         List<String> messages = new ArrayList<>();
         messages.add("A wild " + currentEnemy.getName() + " appears!");
