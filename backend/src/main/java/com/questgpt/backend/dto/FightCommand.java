@@ -3,7 +3,7 @@ package com.questgpt.backend.dto;
 /**
  * Command sent to backend for FIGHT phase interactions
  * Example JSON:
- * { "action": "ATTACK", "weaponId": 2}
+ * { "action": "ATTACK" }
  */
 public class FightCommand{
 
@@ -11,13 +11,12 @@ public class FightCommand{
     public enum FightAction {
         ATTACK,
         DODGE,
-        REST, //recover stamina (maybe include small hp boost?)
-        SWITCH_WEAPON //change active weapon to the given weaponId
+        REST //recover stamina
     }
 
     //fields
     private FightAction action;
-    private Long weaponId; //used only for SWITCH_WEAPON action
+    private Long weaponId; //reserved for future weapon switching feature
 
     //constructors
     public FightCommand() {}

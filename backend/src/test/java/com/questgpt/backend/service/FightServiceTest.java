@@ -94,8 +94,8 @@ class FightServiceTest {
     void testSessionCleanupOnDefeat() {
         // 1. Setup related entities
         
-        // Enemy
-        Enemy enemy = new Enemy("Killer", 100, 100, 200, 100, 100, testSession);
+        // Enemy (without stamina and speed fields)
+        Enemy enemy = new Enemy("Killer", 100, 200, 100, testSession);
         enemy = enemyRepo.save(enemy);
 
         // Shop Event

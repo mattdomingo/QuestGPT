@@ -217,14 +217,8 @@ public class ActionCoordinatorService {
             return new FightCommand(FightCommand.FightAction.DODGE, null);
         } else if (normalized.matches(".*(rest|heal|recover|wait).*")) {
             return new FightCommand(FightCommand.FightAction.REST, null);
-        } else if (normalized.matches(".*(switch|change|swap).*weapon.*")) {
-            // Try to extract weapon ID if present
-            Pattern weaponIdPattern = Pattern.compile("weapon\\s+(\\d+)");
-            Matcher matcher = weaponIdPattern.matcher(normalized);
-            Long weaponId = matcher.find() ? Long.parseLong(matcher.group(1)) : null;
-            return new FightCommand(FightCommand.FightAction.SWITCH_WEAPON, weaponId);
         } else {
-            // Default to ATTACK for fight intent
+            // Default to ATTACK for fight intent (including weapon switching which is not yet implemented)
             return new FightCommand(FightCommand.FightAction.ATTACK, null);
         }
     }
