@@ -30,12 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.entity.Item;
-import com.questgpt.backend.entity.ItemStats;
 import com.questgpt.backend.entity.ShopEvent;
 import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
-import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.repository.ShopEventRepository;
 import com.questgpt.backend.util.Mappers;
 import com.questgpt.backend.util.SessionTokenGenerator;
@@ -44,17 +41,14 @@ import com.questgpt.backend.util.SessionTokenGenerator;
 public class SessionManagementService {
     
     private final GameSessionRepository sessionRepository;
-    private final ItemRepository itemRepository;
     private final EnemyRepository enemyRepository;
     private final ShopEventRepository shopEventRepository;
     private StoreService storeService;  // Lazy-loaded to avoid circular dependency
     
     public SessionManagementService(GameSessionRepository sessionRepository,
-                                   ItemRepository itemRepository,
                                    EnemyRepository enemyRepository,
                                    ShopEventRepository shopEventRepository) {
         this.sessionRepository = sessionRepository;
-        this.itemRepository = itemRepository;
         this.enemyRepository = enemyRepository;
         this.shopEventRepository = shopEventRepository;
     }
@@ -131,8 +125,7 @@ public class SessionManagementService {
      */
     @Transactional(readOnly = true)
     public SessionView buildSessionView(GameSession session) {
-        // Load player's inventory
-        List<Item> inventory = itemRepository.findByGameSession(session);
+        // Inventory is now generated in Mappers based on session item levels
         
         // Load current enemy if in FIGHT phase
         Enemy currentEnemy = null;
@@ -152,38 +145,9 @@ public class SessionManagementService {
             if (!shops.isEmpty()) {
                 currentShop = shops.get(0);
                 
-                // Generate store inventory and filter out already purchased items
+                // Generate store inventory (upgrades)
                 if (storeService != null) {
-                    List<ItemStats> fullInventory = storeService.generateStoreInventory(session.getLevel());
-                    List<Item> itemsPurchasedInShop = itemRepository.findByShopEvent(currentShop);
-                    
-                    // Determine which indices have been purchased
-                    List<Integer> purchasedIndices = new ArrayList<>();
-                    for (Item item : itemsPurchasedInShop) {
-                        for (int i = 0; i < fullInventory.size(); i++) {
-                            if (fullInventory.get(i).getItemName().equals(item.getItemStats().getItemName())) {
-                                purchasedIndices.add(i);
-                                break;
-                            }
-                        }
-                    }
-                    
-                    // Filter out purchased items and convert to ItemView with index as ID
-                    for (int i = 0; i < fullInventory.size(); i++) {
-                        if (!purchasedIndices.contains(i)) {
-                            ItemStats stats = fullInventory.get(i);
-                            // Use index as ID so frontend knows which item to buy
-                            SessionView.ItemView itemView = new SessionView.ItemView(
-                                (long) i,  // Use original index as ID
-                                stats.getItemName(),
-                                stats.getItemType(),
-                                stats.getBaseCost(),
-                                stats.getDescription(),
-                                1
-                            );
-                            storeItems.add(itemView);
-                        }
-                    }
+                    storeItems = storeService.generateStoreInventory(session);
                 }
             }
         }
@@ -192,7 +156,7 @@ public class SessionManagementService {
         List<String> messages = buildWelcomeMessages(session, currentEnemy, currentShop);
         
         // Convert to SessionView using Mappers utility
-        return Mappers.toSessionView(session, messages, inventory, storeItems, currentEnemy, currentShop);
+        return Mappers.toSessionView(session, messages, storeItems, currentEnemy, currentShop);
     }
     
     /**

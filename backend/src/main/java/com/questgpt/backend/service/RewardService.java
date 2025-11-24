@@ -10,9 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.dto.StoreCommand;
 import com.questgpt.backend.entity.GameSession;
-import com.questgpt.backend.entity.Item;
 import com.questgpt.backend.repository.GameSessionRepository;
-import com.questgpt.backend.repository.ItemRepository;
 import com.questgpt.backend.util.ActionParser;
 import com.questgpt.backend.util.ActionParser.ActionIntent;
 import com.questgpt.backend.util.Mappers;
@@ -27,14 +25,12 @@ import com.questgpt.backend.util.Mappers;
 public class RewardService {
     
     private final GameSessionRepository sessionRepo;
-    private final ItemRepository itemRepo;
     private final StoreService storeService;
     private final FightService fightService;
     
-    public RewardService(GameSessionRepository sessionRepo, ItemRepository itemRepo,
+    public RewardService(GameSessionRepository sessionRepo,
                          StoreService storeService, FightService fightService) {
         this.sessionRepo = sessionRepo;
-        this.itemRepo = itemRepo;
         this.storeService = storeService;
         this.fightService = fightService;
     }
@@ -73,8 +69,7 @@ public class RewardService {
         messages.add("Current level: " + session.getLevel());
         messages.add("Type 'fight' to face another foe or 'shop' to visit the merchant.");
         
-        List<Item> inventory = itemRepo.findByGameSession(session);
-        return Mappers.toSessionView(session, messages, inventory, new ArrayList<>(), null);
+        return Mappers.toSessionView(session, messages, null, null);
     }
 }
 

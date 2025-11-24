@@ -32,6 +32,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
+import com.questgpt.backend.util.ItemFactory;
+import com.questgpt.backend.util.ItemFactory.ItemAttributes;
+import com.questgpt.backend.util.ItemFactory.ItemType;
+
 import jakarta.persistence.Table;
 
 @Entity
@@ -79,6 +83,16 @@ public class GameSession {
     
     @Column(nullable = false)
     private Integer coins = 0;
+
+    // Item Levels
+    @Column(name = "weapon_level", nullable = false)
+    private Integer weaponLevel = 1;
+
+    @Column(name = "armor_level", nullable = false)
+    private Integer armorLevel = 1;
+
+    @Column(name = "gem_level", nullable = false)
+    private Integer gemLevel = 1;
     
     // Game Progress
     @Enumerated(EnumType.STRING)
@@ -141,34 +155,63 @@ public class GameSession {
      * 
      * @param type The build type chosen by player
      */
-    private void initializeStats(BuildType type) {
-        switch (type) {
-            case HEAVY -> {
-                this.maxHp = 150;
-                this.currentHp = 150;
-                this.damage = 25;
-                this.speed = 5;
-                this.currentStamina = 100;
-                this.maxStamina = 100;
-            }
-            case LIGHT -> {
-                this.maxHp = 80;
-                this.currentHp = 80;
-                this.damage = 15;
-                this.speed = 20;
-                this.currentStamina = 100;
-                this.maxStamina = 100;
-            }
-            case BALANCED -> {
-                this.maxHp = 100;
-                this.currentHp = 100;
-                this.damage = 20;
-                this.speed = 12;
-                this.currentStamina = 100;
-                this.maxStamina = 100;
-            }
-        }
+    public void initializeStats(BuildType type) {
+        this.weaponLevel = 1;
+        this.armorLevel = 1;
+        this.gemLevel = 1;
+        updateStats();
         this.coins = 50; // Starting coins for all builds
+    }
+
+    public void updateStats() {
+        if (buildType == null) return;
+
+        // Base stats (Level 1 equivalent without items)
+        int baseHp = 0;
+        int baseDamage = 0;
+        int baseSpeed = 0;
+        int baseStamina = 100;
+
+        switch (buildType) {
+            case HEAVY:
+                baseHp = 115;
+                baseDamage = 16;
+                baseSpeed = 4;
+                break;
+            case LIGHT:
+                baseHp = 62;
+                baseDamage = 10;
+                baseSpeed = 14;
+                break;
+            case BALANCED:
+                baseHp = 75;
+                baseDamage = 13;
+                baseSpeed = 8;
+                break;
+        }
+
+        // Add scaling for player level (e.g. small boost per level)
+        int levelScale = this.level - 1;
+        baseHp += levelScale * 5;
+        baseDamage += levelScale * 1;
+        
+        // Get stats from items
+        ItemAttributes weapon = ItemFactory.getItemAttributes(buildType, ItemType.WEAPON, weaponLevel);
+        ItemAttributes armor = ItemFactory.getItemAttributes(buildType, ItemType.ARMOR, armorLevel);
+        ItemAttributes gem = ItemFactory.getItemAttributes(buildType, ItemType.GEM, gemLevel);
+
+        this.maxHp = baseHp + weapon.getHpBonus() + armor.getHpBonus() + gem.getHpBonus();
+        this.damage = baseDamage + weapon.getDamageBonus() + armor.getDamageBonus() + gem.getDamageBonus();
+        this.speed = baseSpeed + weapon.getSpeedBonus() + armor.getSpeedBonus() + gem.getSpeedBonus();
+        this.maxStamina = baseStamina + weapon.getStaminaBonus() + armor.getStaminaBonus() + gem.getStaminaBonus();
+        
+        // Cap current stats
+        if (this.currentHp == null || this.currentHp > this.maxHp) {
+            this.currentHp = this.maxHp;
+        }
+        if (this.currentStamina == null || this.currentStamina > this.maxStamina) {
+            this.currentStamina = this.maxStamina;
+        }
     }
     
     // Constructors
@@ -325,6 +368,30 @@ public class GameSession {
     
     public void setExpiresAt(LocalDateTime expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public Integer getWeaponLevel() {
+        return weaponLevel;
+    }
+
+    public void setWeaponLevel(Integer weaponLevel) {
+        this.weaponLevel = weaponLevel;
+    }
+
+    public Integer getArmorLevel() {
+        return armorLevel;
+    }
+
+    public void setArmorLevel(Integer armorLevel) {
+        this.armorLevel = armorLevel;
+    }
+
+    public Integer getGemLevel() {
+        return gemLevel;
+    }
+
+    public void setGemLevel(Integer gemLevel) {
+        this.gemLevel = gemLevel;
     }
 }
 
