@@ -1,5 +1,8 @@
 // API service for backend communication
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080/api';
+// Use relative path '/api' which works with:
+// 1. package.json "proxy" in development (forwards to localhost:8080)
+// 2. nginx/production serving frontend and proxying /api
+const API_BASE_URL = process.env.REACT_APP_API_URL || '/api';
 
 export const gameApi = {
   /**
