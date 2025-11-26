@@ -237,34 +237,16 @@ Example: "My name is Hero and I want to be Heavy"`,
     }
   };
 
-  const handleNewGame = async () => {
+  const handleNewGame = () => {
     if (loading) return; // prevent reset mid-request
     
-    // Clear old session
+    // Clear old session and reset to initial welcome state
     localStorage.removeItem('gameSessionToken');
     setSessionToken(null);
     setError(null);
     setGameState(buildInitialState());
     
-    // Start fresh backend session
-    setLoading(true);
-    try {
-      const response = await gameApi.startGameNatural("Start a new game");
-      if (response.errorMessage) {
-        setError(response.errorMessage);
-      }
-      if (response.gameData) {
-        const token = response.gameData.sessionToken;
-        setSessionToken(token);
-        localStorage.setItem('gameSessionToken', token);
-        await loadSession(token);
-      }
-    } catch (err) {
-      console.error('Failed to start new game:', err);
-      setError('Failed to start new session. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+    // User will enter their character details to start fresh backend session
   };
 
   if (loading && !sessionToken) {
