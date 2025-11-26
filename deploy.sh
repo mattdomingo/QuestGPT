@@ -9,8 +9,17 @@ TUNNEL_CMD="ssh -o StrictHostKeyChecking=no -R 80:localhost"
 
 echo "Starting QuestGPT Deployment..."
 
+# 0. Check for Backend JAR
+if [ ! -f "backend/backend-0.0.1-SNAPSHOT.jar" ]; then
+    echo "Error: Backend JAR not found!"
+    echo "Please upload it from your laptop using:"
+    echo "scp build/libs/backend-0.0.1-SNAPSHOT.jar <user>@<host>:~/Project_01/backend/"
+    exit 1
+fi
+
 # 1. Check if session exists and kill it
 tmux kill-session -t $SESSION_NAME 2>/dev/null
+echo "Stopped previous session (if any)."
 
 # 2. Create new detached session
 tmux new-session -d -s $SESSION_NAME
@@ -18,32 +27,39 @@ tmux new-session -d -s $SESSION_NAME
 # 3. Window 0: Database (Docker)
 tmux rename-window -t $SESSION_NAME:0 'database'
 tmux send-keys -t $SESSION_NAME:0 'docker compose up' C-m
+echo "Starting Database..."
 
-# 4. Window 1: Backend
+# 4. Window 1: Backend Tunnel (Port 8080)
+# Start tunnels EARLY so you can get the URL quickly
+tmux new-window -t $SESSION_NAME -n 'be-tunnel'
+tmux send-keys -t $SESSION_NAME:1 "$TUNNEL_CMD:$BACKEND_PORT localhost.run" C-m
+echo "Starting Backend Tunnel..."
+
+# 5. Window 2: Frontend Tunnel (Port 3000)
+tmux new-window -t $SESSION_NAME -n 'fe-tunnel'
+tmux send-keys -t $SESSION_NAME:2 "$TUNNEL_CMD:$FRONTEND_PORT localhost.run" C-m
+echo "Starting Frontend Tunnel..."
+
+# 6. Window 3: Backend
 tmux new-window -t $SESSION_NAME -n 'backend'
 # Wait for DB to be ready (simple sleep)
-tmux send-keys -t $SESSION_NAME:1 'sleep 5 && cd backend && export SPRING_PROFILES_ACTIVE=dev && java -jar backend-0.0.1-SNAPSHOT.jar' C-m
+tmux send-keys -t $SESSION_NAME:3 'sleep 5 && cd backend && export SPRING_PROFILES_ACTIVE=dev && java -jar backend-0.0.1-SNAPSHOT.jar' C-m
+echo "Starting Backend..."
 
-# 5. Window 2: Backend Tunnel (Port 8080)
-tmux new-window -t $SESSION_NAME -n 'be-tunnel'
-# Using authenticated localhost.run (assumes ~/.ssh/id_rsa is registered)
-tmux send-keys -t $SESSION_NAME:2 "$TUNNEL_CMD:$BACKEND_PORT localhost.run" C-m
-
-# 6. Window 3: Frontend
+# 7. Window 4: Frontend
 tmux new-window -t $SESSION_NAME -n 'frontend'
-tmux send-keys -t $SESSION_NAME:3 'cd frontend && npm start' C-m
+# Start frontend (will pick up current .env)
+tmux send-keys -t $SESSION_NAME:4 'cd frontend && npm start' C-m
+echo "Starting Frontend..."
 
-# 7. Window 4: Frontend Tunnel (Port 3000)
-tmux new-window -t $SESSION_NAME -n 'fe-tunnel'
-# Using authenticated localhost.run (assumes ~/.ssh/id_rsa is registered)
-tmux send-keys -t $SESSION_NAME:4 "$TUNNEL_CMD:$FRONTEND_PORT localhost.run" C-m
-
-echo "Deployment started in tmux session '$SESSION_NAME'!"
 echo "---------------------------------------------------"
-echo "To view logs and get URLs:"
-echo "  tmux attach -t $SESSION_NAME"
-echo ""
-echo "To detach (leave running):"
-echo "  Press 'Ctrl+B' then 'd'"
+echo "Deployment running in tmux session '$SESSION_NAME'!"
 echo "---------------------------------------------------"
+echo "NEXT STEPS:"
+echo "1. Run 'tmux attach -t $SESSION_NAME'"
+echo "2. Check Window 1 (be-tunnel) for the Backend URL"
+echo "3. Update frontend/.env with REACT_APP_API_URL=<BackendURL>/api"
+echo "4. Go to Window 4 (frontend), Ctrl+C, and run 'npm start' again to pick up the change."
+echo "---------------------------------------------------"
+echo "To detach: Press 'Ctrl+B' then 'd'"
 
