@@ -108,6 +108,7 @@ export default function GameScreen() {
   const [sessionToken, setSessionToken] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [showVictory, setShowVictory] = useState(false);
   const [pendingName, setPendingName] = useState(null); // For multi-step initialization
   const [messageHistory, setMessageHistory] = useState([
     {
@@ -240,6 +241,14 @@ Example: "My name is Hero" or just "Hero"`,
       });
     }
 
+    // Detect transition to REWARD phase (victory)
+    const wasInFight = gameState.phase === 'FIGHT';
+    const isNowReward = sessionView.phase === 'REWARD';
+    
+    if (wasInFight && isNowReward) {
+      setShowVictory(true);
+    }
+    
     setGameState(prev => ({
       ...prev,
       player: {
@@ -385,6 +394,8 @@ Example: "My name is Hero" or just "Hero"`,
         onCommand={handleCommand}
         loading={loading}
         error={error}
+        phase={gameState.phase}
+        showVictory={showVictory}
       />
       <TipsPanel tips={gameState.tips} />
       <button

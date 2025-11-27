@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import VictoryBanner from './VictoryBanner';
 
 export default function StoryPanel({
   messages,
@@ -7,7 +8,7 @@ export default function StoryPanel({
   prompt,
   onCommand,
   loading,
-  error
+  error, phase, showVictory
 }) {
   const [input, setInput] = useState('');
   const scrollRef = useRef(null);
@@ -29,8 +30,9 @@ export default function StoryPanel({
 
   return (
     <main className="content">
+      <VictoryBanner show={showVictory} />
       <div className="message-scroll-container" ref={scrollRef}>
-        <div className="messages-list">
+        <div className={`messages-list ${phase === 'REWARD' ? 'reward-phase' : ''}`}>
           {messages.map(msg => (
             <div key={msg.id} className={`message ${msg.isUser ? 'user-message' : `message-${msg.type}`}`}>
               {msg.isUser && <span className="message-indicator">&gt;</span>}
