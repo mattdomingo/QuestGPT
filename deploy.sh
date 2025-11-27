@@ -5,7 +5,8 @@ SESSION_NAME="questgpt"
 BACKEND_PORT=8080
 FRONTEND_PORT=3000
 # Authenticated tunnel (uses ~/.ssh/id_rsa by default)
-TUNNEL_CMD="ssh -o StrictHostKeyChecking=no -R 80:localhost"
+# Use ControlPath=none to ensure multiple distinct connections (and distinct URLs)
+TUNNEL_CMD="ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ControlPath=none -R 80:localhost"
 
 echo "Starting QuestGPT Deployment..."
 
@@ -32,12 +33,15 @@ echo "Starting Database..."
 # 4. Window 1: Backend Tunnel (Port 8080)
 # Start tunnels EARLY so you can get the URL quickly
 tmux new-window -t $SESSION_NAME -n 'be-tunnel'
+# Use authenticated tunnel for Backend (Stable URL)
 tmux send-keys -t $SESSION_NAME:1 "$TUNNEL_CMD:$BACKEND_PORT localhost.run" C-m
 echo "Starting Backend Tunnel..."
 
 # 5. Window 2: Frontend Tunnel (Port 3000)
 tmux new-window -t $SESSION_NAME -n 'fe-tunnel'
-tmux send-keys -t $SESSION_NAME:2 "$TUNNEL_CMD:$FRONTEND_PORT localhost.run" C-m
+# Force ANONYMOUS tunnel for Frontend to get a DIFFERENT URL (ignore local keys)
+# We use "nokey" user explicitly and point IdentityFile to /dev/null
+tmux send-keys -t $SESSION_NAME:2 "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentityFile=/dev/null -R 80:localhost:$FRONTEND_PORT nokey@localhost.run" C-m
 echo "Starting Frontend Tunnel..."
 
 # 6. Window 3: Backend
@@ -49,7 +53,8 @@ echo "Starting Backend..."
 # 7. Window 4: Frontend
 tmux new-window -t $SESSION_NAME -n 'frontend'
 # Start frontend (will pick up current .env)
-tmux send-keys -t $SESSION_NAME:4 'cd frontend && npm start' C-m
+# Install dependencies if missing, then start
+tmux send-keys -t $SESSION_NAME:4 'cd frontend && [ ! -d "node_modules" ] && npm install; DANGEROUSLY_DISABLE_HOST_CHECK=true npm start' C-m
 echo "Starting Frontend..."
 
 echo "---------------------------------------------------"
@@ -59,7 +64,7 @@ echo "NEXT STEPS:"
 echo "1. Run 'tmux attach -t $SESSION_NAME'"
 echo "2. Check Window 1 (be-tunnel) for the Backend URL"
 echo "3. Update frontend/.env with REACT_APP_API_URL=<BackendURL>/api"
-echo "4. Go to Window 4 (frontend), Ctrl+C, and run 'npm start' again to pick up the change."
+echo "4. Go to Window 4 (frontend), Ctrl+C, and run 'HOST=0.0.0.0 DANGEROUSLY_DISABLE_HOST_CHECK=true npm start' again to pick up the change."
 echo "---------------------------------------------------"
 echo "To detach: Press 'Ctrl+B' then 'd'"
 
