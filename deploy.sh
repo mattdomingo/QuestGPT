@@ -33,15 +33,22 @@ echo "Starting Database..."
 # 4. Window 1: Backend Tunnel (Port 8080)
 # Start tunnels EARLY so you can get the URL quickly
 tmux new-window -t $SESSION_NAME -n 'be-tunnel'
+<<<<<<< HEAD
 # Use authenticated tunnel for Backend (Stable URL)
+=======
+>>>>>>> 0398a29 (VM: configs)
 tmux send-keys -t $SESSION_NAME:1 "$TUNNEL_CMD:$BACKEND_PORT localhost.run" C-m
 echo "Starting Backend Tunnel..."
 
 # 5. Window 2: Frontend Tunnel (Port 3000)
 tmux new-window -t $SESSION_NAME -n 'fe-tunnel'
+<<<<<<< HEAD
 # Force ANONYMOUS tunnel for Frontend to get a DIFFERENT URL (ignore local keys)
 # We use "nokey" user explicitly and point IdentityFile to /dev/null
 tmux send-keys -t $SESSION_NAME:2 "ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o IdentityFile=/dev/null -R 80:localhost:$FRONTEND_PORT nokey@localhost.run" C-m
+=======
+tmux send-keys -t $SESSION_NAME:2 "$TUNNEL_CMD:$FRONTEND_PORT localhost.run" C-m
+>>>>>>> 0398a29 (VM: configs)
 echo "Starting Frontend Tunnel..."
 
 # 6. Window 3: Backend
