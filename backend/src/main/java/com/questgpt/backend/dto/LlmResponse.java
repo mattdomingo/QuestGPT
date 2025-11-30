@@ -21,14 +21,16 @@ package com.questgpt.backend.dto;
 public class LlmResponse {
     
     private String model;
+    private String system;
     private String response;
     private boolean done;
     
     // Constructors
     public LlmResponse() {}
     
-    public LlmResponse(String model, String response, boolean done) {
+    public LlmResponse(String model, String system, String response, boolean done) {
         this.model = model;
+        this.system = system;
         this.response = response;
         this.done = done;
     }
@@ -40,6 +42,14 @@ public class LlmResponse {
     
     public void setModel(String model) {
         this.model = model;
+    }
+
+    public String getSystem() {
+        return system;
+    }
+
+    public void setSystem(String system) {
+        this.system = system;
     }
     
     public String getResponse() {
@@ -62,6 +72,7 @@ public class LlmResponse {
     public String toString() {
         return "LlmResponse{" +
                 "model='" + model + '\'' +
+                ", system='" + system + '\'' +
                 ", response='" + response + '\'' +
                 ", done=" + done +
                 '}';

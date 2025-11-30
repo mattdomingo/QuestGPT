@@ -18,24 +18,42 @@ package com.questgpt.backend.dto;
 public class LlmRequest {
     
     private String model;
+    private String system;
     private String prompt;
     private boolean stream;
-    
+
+    private static final String DEFAULT_SYSTEM = """ 
+            You must respond with only the requested content. 
+            Do not include phrases like 'Sure', 'Here is', or any filler text.
+            Do not preface, summarize, or explain your answer.
+            Output only the direct content asked for in the prompt.
+            """;
+
+    //initializer to set defaults for constructors.
+    private void initDefaults() {
+        this.stream = false;
+        this.system = DEFAULT_SYSTEM;
+    }
+
     // Constructors
     public LlmRequest() {
-        this.stream = false; // Default to non-streaming
+        initDefaults();
     }
     
     public LlmRequest(String model, String prompt) {
+        this();
         this.model = model;
         this.prompt = prompt;
-        this.stream = false; // Non-streaming for simpler response handling
     }
     
     public LlmRequest(String model, String prompt, boolean stream) {
-        this.model = model;
-        this.prompt = prompt;
+        this(model, prompt);
         this.stream = stream;
+    }
+
+    public LlmRequest(String model, String system, String prompt, boolean stream) {
+        this(model, prompt, stream);
+        this.prompt = prompt;
     }
     
     // Getters and Setters
@@ -45,6 +63,14 @@ public class LlmRequest {
     
     public void setModel(String model) {
         this.model = model;
+    }
+
+    public String getSystem() {
+        return system;
+    }
+
+    public void setSystem(String system) {
+        this.system = system;
     }
     
     public String getPrompt() {
@@ -67,6 +93,7 @@ public class LlmRequest {
     public String toString() {
         return "LlmRequest{" +
                 "model='" + model + '\'' +
+                ", system='" + system + '\'' +
                 ", prompt='" + prompt + '\'' +
                 ", stream=" + stream +
                 '}';
