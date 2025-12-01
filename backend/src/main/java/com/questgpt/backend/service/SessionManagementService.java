@@ -193,7 +193,7 @@ public class SessionManagementService {
                 
             case SHOP:
                 if (currentShop != null) {
-                    messages.add("Welcome to the shop! " + currentShop.getNpcDescription());
+                    messages.add("Welcome back to the shop!");
                     messages.add("You can buy items, sell equipment, or type 'done' to leave.");
                 } else {
                     messages.add("Welcome to the shop!");

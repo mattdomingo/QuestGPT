@@ -89,7 +89,7 @@ public class StoreService {
         List<String> messages = new ArrayList<>();
         if (!alreadyInShop) {
             messages.add("You enter the shop and are greeted by " + currentShop.getNpcName() + ".");
-            messages.add(currentShop.getNpcDescription());
+            // NPC description is set via npcDescription field in Mappers, not in messages
         }
         
         StoreCommand.StoreAction action = (command != null) ? command.getAction() : null;
