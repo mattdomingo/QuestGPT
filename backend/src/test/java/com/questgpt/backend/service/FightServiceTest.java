@@ -124,9 +124,9 @@ class FightServiceTest {
         // 4. Assert
         assertEquals("GAME_OVER", result.getPhase());
         
-        // Check that we got the "Defeat!" message
+        // Check that we got the defeat message
         boolean hasDefeatMessage = result.getMessages().stream()
-            .anyMatch(m -> m.contains("Defeat!")); // found in line 86 of FightService.java
+            .anyMatch(m -> m.contains("DEFEATED"));
         assertTrue(hasDefeatMessage, "Should contain defeat message");
         
         // Verify cleanup
