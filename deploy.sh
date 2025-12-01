@@ -5,10 +5,22 @@ SESSION_NAME="questgpt"
 BACKEND_PORT=8080
 FRONTEND_PORT=3000
 
+# SSH key paths for localhost.run (each gives a unique persistent URL)
+BACKEND_SSH_KEY="$HOME/.ssh/localhost_backend"   # Register with second email
+FRONTEND_SSH_KEY="$HOME/.ssh/id_ed25519"         # Your default key (or change to specific key)
+
 # SSH options
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ControlPath=none -o ServerAliveInterval=60"
 
 echo "Starting QuestGPT Deployment..."
+
+# Verify SSH keys exist
+if [ ! -f "$BACKEND_SSH_KEY" ]; then
+    echo "❌ Error: Backend SSH key not found at $BACKEND_SSH_KEY"
+    echo "   Generate it with: ssh-keygen -t ed25519 -f $BACKEND_SSH_KEY"
+    echo "   Then register at: https://localhost.run/register/"
+    exit 1
+fi
 
 # 0. Check for Backend JAR
 if [ ! -f "backend/backend-0.0.1-SNAPSHOT.jar" ]; then
@@ -35,17 +47,16 @@ tmux send-keys -t $SESSION_NAME:0 'docker compose up' C-m
 echo "Starting Database..."
 
 # 4. Window 1: Backend Tunnel (Port 8080)
-# Use nokey@localhost.run to get a DIFFERENT URL from the authenticated frontend
-# This avoids the issue where authenticated connections all share the same subdomain
+# Use dedicated SSH key for persistent backend URL
 tmux new-window -t $SESSION_NAME -n 'be-tunnel'
-tmux send-keys -t $SESSION_NAME:1 "ssh $SSH_OPTS -R 80:localhost:$BACKEND_PORT nokey@localhost.run 2>&1 | tee /tmp/be_tunnel_output.txt" C-m
-echo "Starting Backend Tunnel (anonymous - different URL)..."
+tmux send-keys -t $SESSION_NAME:1 "ssh $SSH_OPTS -i $BACKEND_SSH_KEY -R 80:localhost:$BACKEND_PORT localhost.run 2>&1 | tee /tmp/be_tunnel_output.txt" C-m
+echo "Starting Backend Tunnel (persistent URL)..."
 
 # 5. Window 2: Frontend Tunnel (Port 3000)
-# Use your authenticated key for stable frontend URL
+# Use dedicated SSH key for persistent frontend URL
 tmux new-window -t $SESSION_NAME -n 'fe-tunnel'
-tmux send-keys -t $SESSION_NAME:2 "ssh $SSH_OPTS -R 80:localhost:$FRONTEND_PORT localhost.run 2>&1 | tee /tmp/fe_tunnel_output.txt" C-m
-echo "Starting Frontend Tunnel (authenticated - stable URL)..."
+tmux send-keys -t $SESSION_NAME:2 "ssh $SSH_OPTS -i $FRONTEND_SSH_KEY -R 80:localhost:$FRONTEND_PORT localhost.run 2>&1 | tee /tmp/fe_tunnel_output.txt" C-m
+echo "Starting Frontend Tunnel (persistent URL)..."
 
 # 6. Wait for tunnel URLs to be available
 echo ""
@@ -90,7 +101,7 @@ if [ -n "$BE_TUNNEL_URL" ] && [ -n "$FE_TUNNEL_URL" ]; then
     if [ "$BE_TUNNEL_URL" = "$FE_TUNNEL_URL" ]; then
         echo ""
         echo "❌ ERROR: Both tunnels got the same URL: $BE_TUNNEL_URL"
-        echo "   This shouldn't happen with nokey@localhost.run"
+        echo "   Make sure you're using two different SSH keys registered with localhost.run"
         echo ""
     else
         echo "Backend URL:  $BE_TUNNEL_URL"
@@ -130,8 +141,8 @@ if [ -n "$FE_TUNNEL_URL" ] && [ -n "$BE_TUNNEL_URL" ] && [ "$BE_TUNNEL_URL" != "
     echo "  🎮 QuestGPT Deployment Started!"
     echo "==================================================="
     echo ""
-    echo "  Frontend (stable): $FE_TUNNEL_URL"
-    echo "  Backend (random):  $BE_TUNNEL_URL"
+    echo "  Frontend (persistent): $FE_TUNNEL_URL"
+    echo "  Backend (persistent):  $BE_TUNNEL_URL"
     echo ""
     echo "  Wait ~15 seconds for services to start, then visit:"
     echo "  👉 $FE_TUNNEL_URL"
