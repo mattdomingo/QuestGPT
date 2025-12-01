@@ -125,10 +125,13 @@ else
 fi
 
 # 7. Window 3: Backend
+# Use 'vm' profile for VM deployment:
+#   - MySQL: localhost:53336 (as mapped in docker-compose.yml)
+#   - Ollama LLM: localhost:11434 (direct, no tunnel needed!)
 tmux new-window -t $SESSION_NAME -n 'backend'
-tmux send-keys -t $SESSION_NAME:3 'sleep 5 && cd backend && export SPRING_PROFILES_ACTIVE=dev && java -jar backend-0.0.1-SNAPSHOT.jar' C-m
+tmux send-keys -t $SESSION_NAME:3 'sleep 5 && cd backend && export SPRING_PROFILES_ACTIVE=vm && export DB_HOST=localhost && export DB_PORT=53336 && export DB_NAME=questgpt && export DB_USER=root && export DB_PASS=1234 && java -jar backend-0.0.1-SNAPSHOT.jar' C-m
 echo ""
-echo "Starting Backend..."
+echo "Starting Backend (VM profile - direct localhost connections)..."
 
 # 8. Window 4: Frontend
 tmux new-window -t $SESSION_NAME -n 'frontend'
