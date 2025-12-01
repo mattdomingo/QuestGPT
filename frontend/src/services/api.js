@@ -73,6 +73,23 @@ export const gameApi = {
     }
     // Some endpoints may return either SessionView directly or { sessionView, errorMessage }
     return data;
+  },
+
+  /**
+   * Delete a game session and all associated data from the database
+   * @param {string} token - Session token to delete
+   * @returns {Promise<boolean>} True if deleted successfully, false otherwise
+   */
+  async deleteSession(token) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/game/session/${token}`, {
+        method: 'DELETE'
+      });
+      return response.ok || response.status === 404; // 404 is ok - session already gone
+    } catch (e) {
+      console.warn('Failed to delete session from server:', e);
+      return false; // Continue with local cleanup even if server delete fails
+    }
   }
 };
 

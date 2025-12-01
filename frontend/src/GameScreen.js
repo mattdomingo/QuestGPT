@@ -341,16 +341,25 @@ Example: "My name is Hero" or just "Hero"`,
     }
   };
 
-  const handleNewGame = () => {
+  const handleNewGame = async () => {
     if (loading) return; // prevent reset mid-request
     
-    // Clear old session and reset to initial welcome state
-    localStorage.removeItem('gameSessionToken');
-    setSessionToken(null);
-    setError(null);
-    setGameState(buildInitialState());
+    const tokenToDelete = sessionToken || localStorage.getItem('gameSessionToken');
     
-    // User will enter their character details to start fresh backend session
+    // Delete session from database if one exists
+    if (tokenToDelete) {
+      // Clear message history for this session
+      clearMessageHistory(tokenToDelete);
+      
+      // Delete session and associated data from backend
+      await gameApi.deleteSession(tokenToDelete);
+    }
+    
+    // Clear local storage
+    localStorage.removeItem('gameSessionToken');
+    
+    // Force hard refresh to reset all state
+    window.location.reload();
   };
 
   if (loading && !sessionToken) {

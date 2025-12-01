@@ -26,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -117,6 +118,43 @@ public class GameController {
         logger.info("Session loaded: player={}, phase={}", session.getPlayerName(), session.getCurrentPhase());
         
         return ResponseEntity.ok(sessionView);
+    }
+    
+    /**
+     * DELETE /api/game/session/{token}
+     * 
+     * Delete a game session and all associated data by its unique token.
+     * Uses sessionManagementService.cleanupSession to properly delete:
+     * - BattleEvents
+     * - ShopEvents
+     * - Enemies
+     * - GameSession
+     * 
+     * Success Response (204 No Content):
+     * Session successfully deleted
+     * 
+     * Error Response (404 Not Found):
+     * Session token not found
+     * 
+     * @param token The unique session token to delete
+     * @return ResponseEntity with 204 status on success, 404 if not found
+     */
+    @DeleteMapping("/session/{token}")
+    public ResponseEntity<Void> deleteSession(@PathVariable("token") String token) {
+        Optional<GameSession> sessionOpt = validationService.validateAndGetSession(token);
+        
+        if (sessionOpt.isEmpty()) {
+            logger.warn("Attempted to delete non-existent session: {}", token);
+            return ResponseEntity.notFound().build();
+        }
+        
+        GameSession session = sessionOpt.get();
+        logger.info("Deleting session: player={}, token={}", session.getPlayerName(), token);
+        
+        sessionService.cleanupSession(session);
+        
+        logger.info("Session deleted successfully: {}", token);
+        return ResponseEntity.noContent().build();
     }
     
     /**
