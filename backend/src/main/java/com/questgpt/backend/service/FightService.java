@@ -51,10 +51,6 @@ public class FightService {
     // Level progression constants
     private static final int ENEMIES_PER_LEVEL_UP = 3;
     
-    // UI formatting constants
-    private static final String DIVIDER_HEAVY = "══════════════════════════════════════════";
-    private static final String DIVIDER_LIGHT = "──────────────────────────────────────────";
-    
     private final GameSessionRepository sessionRepo;
     private final EnemyRepository enemyRepo;
     private final BattleEventRepository battleRepo;
@@ -108,7 +104,6 @@ public class FightService {
             return handleDefeat(session, currentEnemy, messages);
         } else {
             // Battle continues - show status and action menu
-            messages.add("");
             messages.addAll(buildFightStatusMessages(session, currentEnemy));
             messages.addAll(buildActionMenu());
         }
@@ -128,15 +123,9 @@ public class FightService {
      */
     private void handleVictory(GameSession session, Enemy enemy, List<String> messages, 
                                int originalEnemyHp, int originalPlayerHp) {
-        messages.add("");
-        messages.add(DIVIDER_HEAVY);
-        messages.add("⚔️  VICTORY  ⚔️");
-        messages.add(DIVIDER_HEAVY);
-        messages.add("");
+        messages.add("═════ VICTORY ═════");
         messages.add("The " + enemy.getName() + " collapses in defeat!");
-        messages.add("");
-        messages.add("💰 +" + enemy.getCoins() + " coins acquired");
-        messages.add("");
+        messages.add("+" + enemy.getCoins() + " coins acquired");
         
         // Calculate accurate damage statistics
         int totalDamageDealt = originalEnemyHp; // Player dealt enough damage to reduce enemy HP to 0
@@ -157,14 +146,9 @@ public class FightService {
      * @return SessionView with GAME_OVER phase
      */
     private SessionView handleDefeat(GameSession session, Enemy enemy, List<String> messages) {
-        messages.add("");
-        messages.add(DIVIDER_HEAVY);
-        messages.add("💀  DEFEATED  💀");
-        messages.add(DIVIDER_HEAVY);
-        messages.add("");
+        messages.add("DEFEATED");
         messages.add("You have fallen to the " + enemy.getName() + "...");
         messages.add("Your quest ends here.");
-        messages.add("");
         session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
         
         // Clean up session data on defeat - delegated to SessionManagementService
@@ -204,9 +188,8 @@ public class FightService {
                     enemy.setHp(enemy.getHp() - playerDamage);
                     session.setCurrentStamina(session.getCurrentStamina() - ATTACK_STAMINA_COST);
                     
-                    messages.add("⚔️  You strike the " + enemy.getName() + "!");
-                    messages.add("    → " + playerDamage + " damage dealt");
-                    messages.add("    ⚡ -" + ATTACK_STAMINA_COST + " stamina");
+                    messages.add("═════ You strike the " + enemy.getName() + "! ═════");
+                    messages.add("    → " + playerDamage + " damage dealt -" + ATTACK_STAMINA_COST + " stamina");
                 }
                 break;
                 
@@ -218,8 +201,8 @@ public class FightService {
                     // Player dodges
                     playerDodged = true;
                     session.setCurrentStamina(session.getCurrentStamina() - DODGE_STAMINA_COST);
-                    messages.add("🛡️  You brace yourself to evade...");
-                    messages.add("    ⚡ -" + DODGE_STAMINA_COST + " stamina");
+                    messages.add("═════ You brace yourself to evade... ═════");
+                    messages.add("    -" + DODGE_STAMINA_COST + " stamina");
                 }
                 break;
                 
@@ -235,22 +218,21 @@ public class FightService {
                            session.getMaxStamina())
                 );
                 
-                messages.add("💤  You catch your breath...");
-                messages.add("    ⚡ +" + staminaRecovered + " stamina recovered");
+                messages.add("═════ You catch your breath... ═════");
+                messages.add("    +" + staminaRecovered + " stamina recovered");
                 break;
         }
         
         // Enemy ALWAYS attacks (if still alive)
         if (enemy.getHp() > 0) {
             int enemyDamage = enemy.getDamage();
-            messages.add("");
             
             if (playerDodged) {
-                messages.add("🌀  The " + enemy.getName() + " lunges at you!");
+                messages.add("═════ The " + enemy.getName() + " lunges at you! ═════");
                 messages.add("    ✓ Evaded! No damage taken");
             } else {
                 session.setCurrentHp(session.getCurrentHp() - enemyDamage);
-                messages.add("👊  The " + enemy.getName() + " strikes back!");
+                messages.add("═════ The " + enemy.getName() + " strikes back! ═════");
                 messages.add("    → " + enemyDamage + " damage received");
             }
         }
@@ -289,8 +271,7 @@ public class FightService {
         Enemy currentEnemy = getOrSpawnEnemy(session);
         
         List<String> messages = new ArrayList<>();
-        messages.add("🎯  A " + currentEnemy.getName() + " blocks your path!");
-        messages.add("");
+        messages.add("═════ A " + currentEnemy.getName() + " blocks your path! ═════");
         messages.addAll(buildFightStatusMessages(session, currentEnemy));
         messages.addAll(buildActionMenu());
         
@@ -380,8 +361,8 @@ public class FightService {
      * @param messages List to add rest messages to
      */
     private void performForcedRest(GameSession session, List<String> messages) {
-        messages.add("⚠️  Not enough stamina!");
-        messages.add("💤  You're forced to rest from exhaustion...");
+        messages.add("Not enough stamina!");
+        messages.add("You're forced to rest from exhaustion...");
         
         int newStamina = Math.min(
             session.getCurrentStamina() + REST_STAMINA_GAIN, 
@@ -389,7 +370,7 @@ public class FightService {
         );
         session.setCurrentStamina(newStamina);
         
-        messages.add("    ⚡ +" + REST_STAMINA_GAIN + " stamina recovered");
+        messages.add("    +" + REST_STAMINA_GAIN + " stamina recovered");
     }
     
     /**
@@ -402,23 +383,37 @@ public class FightService {
      */
     private List<String> buildFightStatusMessages(GameSession session, Enemy enemy) {
         List<String> status = new ArrayList<>();
-        
-        int playerHp = Math.max(session.getCurrentHp(), 0);
-        int playerMaxHp = session.getMaxHp();
-        int playerStamina = session.getCurrentStamina();
-        int playerMaxStamina = session.getMaxStamina();
         int enemyHp = Math.max(enemy.getHp(), 0);
+        int enemyMaxHp = ENEMY_BASE_HP + (session.getLevel() * ENEMY_HP_PER_LEVEL);
+        String healthBar = buildHealthBar(enemyHp, enemyMaxHp, 20);
         
-        status.add(DIVIDER_LIGHT);
-        status.add("  YOU");
-        status.add("  ❤️  " + playerHp + " / " + playerMaxHp + " HP");
-        status.add("  ⚡ " + playerStamina + " / " + playerMaxStamina + " Stamina");
-        status.add(DIVIDER_LIGHT);
-        status.add("  " + enemy.getName().toUpperCase());
-        status.add("  ❤️  " + enemyHp + " HP");
-        status.add(DIVIDER_LIGHT);
-        
+        status.add(enemy.getName().toUpperCase() + ": " + enemyHp + " HP " + healthBar);
         return status;
+    }
+    
+    /**
+     * Build a text-based health bar
+     * 
+     * @param currentHp Current HP value
+     * @param maxHp Maximum HP value
+     * @param barLength Length of the bar in characters
+     * @return Formatted health bar string
+     */
+    private String buildHealthBar(int currentHp, int maxHp, int barLength) {
+        double ratio = (double) currentHp / maxHp;
+        int filledLength = (int) Math.round(ratio * barLength);
+        
+        StringBuilder bar = new StringBuilder("[");
+        for (int i = 0; i < barLength; i++) {
+            if (i < filledLength) {
+                bar.append("█");
+            } else {
+                bar.append("░");
+            }
+        }
+        bar.append("]");
+        
+        return bar.toString();
     }
     
     /**
@@ -429,13 +424,10 @@ public class FightService {
     private List<String> buildActionMenu() {
         List<String> menu = new ArrayList<>();
         
-        menu.add("");
-        menu.add("⌨️  ACTIONS");
-        menu.add("");
-        menu.add("  ⚔️  attack  │  Strike your enemy  (-" + ATTACK_STAMINA_COST + " stamina)");
-        menu.add("  🛡️  dodge   │  Evade next attack  (-" + DODGE_STAMINA_COST + " stamina)");
-        menu.add("  💤  rest    │  Recover stamina    (+" + REST_STAMINA_GAIN + " stamina)");
-        menu.add("");
+        menu.add("══════ ACTIONS ══════");
+        menu.add("  attack  │  Strike your enemy  (-" + ATTACK_STAMINA_COST + " stamina)");
+        menu.add("  dodge   │  Evade next attack  (-" + DODGE_STAMINA_COST + " stamina)");
+        menu.add("  rest    │  Recover stamina    (+" + REST_STAMINA_GAIN + " stamina)");
         
         return menu;
     }
