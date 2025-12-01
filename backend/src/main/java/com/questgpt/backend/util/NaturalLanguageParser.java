@@ -68,6 +68,10 @@ public class NaturalLanguageParser {
         // Match "name: X" or "name X"
         Pattern.compile("name[:\\s]+([\\w\\s]+?)(?:\\s+and|\\.|,|$)", Pattern.CASE_INSENSITIVE)
     };
+    
+    // Simpler pattern for when we're specifically asking for just a name
+    private static final Pattern SIMPLE_NAME_PATTERN = 
+        Pattern.compile("^([A-Za-z][A-Za-z\\s]{0,49})$");
 
     private static final Pattern[] BUILD_TYPE_PATTERNS = {
         // Match build type keywords with word boundaries to avoid partial matches
@@ -133,5 +137,78 @@ public class NaturalLanguageParser {
             }
         }
         return null;
+    }
+    
+    /**
+     * Parse input specifically for just a name (step 1 of initialization)
+     * More lenient than the full parse - accepts simple name inputs
+     * 
+     * @param input User's input
+     * @return The extracted player name, or null if not found
+     */
+    public static String parseNameOnly(String input) {
+        if (input == null || input.trim().isEmpty()) {
+            return null;
+        }
+        
+        String trimmed = input.trim();
+        String lowerInput = trimmed.toLowerCase();
+        
+        // First try the structured patterns
+        String structuredName = extractPlayerName(lowerInput);
+        if (structuredName != null) {
+            return structuredName;
+        }
+        
+        // If no build type keyword is present, treat the whole input as a name
+        // (for simple inputs like just "Hero" or "John Smith")
+        if (extractBuildType(lowerInput) == null) {
+            Matcher simpleMatcher = SIMPLE_NAME_PATTERN.matcher(trimmed);
+            if (simpleMatcher.matches()) {
+                // Capitalize the name properly
+                return capitalizeName(simpleMatcher.group(1).trim());
+            }
+        }
+        
+        return null;
+    }
+    
+    /**
+     * Parse input specifically for just a build type (step 2 of initialization)
+     * 
+     * @param input User's input
+     * @return The extracted build type, or null if not found
+     */
+    public static BuildType parseBuildOnly(String input) {
+        if (input == null || input.trim().isEmpty()) {
+            return null;
+        }
+        return extractBuildType(input.toLowerCase().trim());
+    }
+    
+    /**
+     * Helper method to capitalize a name properly
+     */
+    private static String capitalizeName(String name) {
+        if (name == null || name.isEmpty()) {
+            return name;
+        }
+        
+        String[] words = name.split("\\s+");
+        StringBuilder capitalizedName = new StringBuilder();
+        
+        for (String word : words) {
+            if (!word.isEmpty()) {
+                if (!capitalizedName.isEmpty()) {
+                    capitalizedName.append(" ");
+                }
+                capitalizedName.append(word.substring(0, 1).toUpperCase());
+                if (word.length() > 1) {
+                    capitalizedName.append(word.substring(1).toLowerCase());
+                }
+            }
+        }
+        
+        return capitalizedName.toString();
     }
 }

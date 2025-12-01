@@ -1,8 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 
-export default function StoryPanel({ storyData, onCommand, loading, error }) {
+export default function StoryPanel({
+  messages,
+  npcDescription,
+  storeItems,
+  prompt,
+  onCommand,
+  loading,
+  error
+}) {
   const [input, setInput] = useState('');
-  const { text = '', prompt = 'Enter command', npcDescription = null, storeItems = [] } = storyData;
+  const scrollRef = useRef(null);
+
+  // Auto-scroll to bottom when new messages arrive
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -14,40 +29,43 @@ export default function StoryPanel({ storyData, onCommand, loading, error }) {
 
   return (
     <main className="content">
-      <div className="center-inner">
-        <div className="story-text">
-          {text.split('\n').map((line, i) => (
-            <p key={i}>{line}</p>
+      <div className="message-scroll-container" ref={scrollRef}>
+        <div className="messages-list">
+          {messages.map(msg => (
+            <div key={msg.id} className={`message ${msg.isUser ? 'user-message' : `message-${msg.type}`}`}>
+              {msg.isUser && <span className="message-indicator">&gt;</span>}
+              {msg.text}
+            </div>
           ))}
           {npcDescription && (
-            <p style={{ color: '#ffa500', marginTop: '16px', fontStyle: 'italic' }}>
+            <div className="message message-npc">
               {npcDescription}
-            </p>
+            </div>
           )}
           {storeItems && storeItems.length > 0 && (
-            <div style={{ marginTop: '20px', color: '#e0e0e0' }}>
-              <p style={{ color: '#ffb000', fontWeight: 'bold' }}>Available Items:</p>
+            <div className="store-items-container">
+              <p className="store-items-title">Available Items:</p>
               {storeItems.map((item, idx) => (
-                <p key={idx} style={{ marginLeft: '16px', marginTop: '8px' }}>
-                  <span style={{ color: '#4da6ff', fontWeight: 'bold' }}>{item.name}</span>
+                <div key={idx} className="store-item">
+                  <span className="item-name">{item.name}</span>
                   {' '}({item.kind}) - {item.price} coins
                   <br />
-                  <span style={{ marginLeft: '16px', fontSize: '0.9em', color: '#b0b0b0' }}>
+                  <span className="item-description">
                     {item.description}
                   </span>
-                </p>
+                </div>
               ))}
             </div>
           )}
           {error && (
-            <p style={{ color: '#ff6b6b', marginTop: '16px' }}>
+            <div className="message message-error">
               {error}
-            </p>
+            </div>
           )}
           {loading && (
-            <p style={{ color: '#ffb000', marginTop: '16px' }}>
+            <div className="message message-loading">
               Processing...
-            </p>
+            </div>
           )}
         </div>
       </div>
@@ -55,7 +73,7 @@ export default function StoryPanel({ storyData, onCommand, loading, error }) {
         <form onSubmit={handleSubmit}>
           <input
             className="prompt-input"
-            placeholder={prompt}
+            placeholder={prompt || 'Enter command'}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={loading}

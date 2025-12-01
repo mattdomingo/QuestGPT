@@ -173,8 +173,9 @@ public class ActionCoordinatorService {
                         yield rewardService.handleRewardPhase(sessionToken, userInput);
                     }
                     case UNKNOWN -> {
-                        logger.debug("Processing unknown input in REWARD phase");
-                        yield rewardService.handleRewardPhase(sessionToken, userInput);
+                        logger.warn("Unknown action in REWARD phase");
+                        throw new IllegalArgumentException(
+                            "Unrecognized command. Type 'fight' to continue fighting or 'shop' to visit the merchant.");
                     }
                 };
                 
@@ -204,31 +205,39 @@ public class ActionCoordinatorService {
     
     /**
      * Parse natural language input into FightCommand
-     * TODO: Enhance with more sophisticated NLP or LLM integration
+     * Only recognizes explicit fight action keywords to prevent accidental attacks
      * 
      * @param input Natural language input from player
-     * @return FightCommand with parsed action
+     * @return FightCommand with parsed action (UNKNOWN if not recognized)
      */
     private FightCommand parseFightCommand(String input) {
         String normalized = input.toLowerCase().trim();
         
-        // Check for specific fight actions
-        if (normalized.matches(".*(dodge|evade|avoid).*")) {
-            return new FightCommand(FightCommand.FightAction.DODGE, null);
-        } else if (normalized.matches(".*(rest|heal|recover|wait).*")) {
-            return new FightCommand(FightCommand.FightAction.REST, null);
-        } else {
-            // Default to ATTACK for fight intent (including weapon switching which is not yet implemented)
+        // Check for ATTACK action - must use explicit attack keywords
+        if (normalized.matches(".*(attack|fight|hit|strike|slash|swing|punch|kick).*")) {
             return new FightCommand(FightCommand.FightAction.ATTACK, null);
         }
+        
+        // Check for DODGE action
+        if (normalized.matches(".*(dodge|evade|avoid|duck|sidestep).*")) {
+            return new FightCommand(FightCommand.FightAction.DODGE, null);
+        }
+        
+        // Check for REST action
+        if (normalized.matches(".*(rest|heal|recover|wait|catch breath|breather).*")) {
+            return new FightCommand(FightCommand.FightAction.REST, null);
+        }
+        
+        // Unrecognized command - return UNKNOWN
+        return new FightCommand(FightCommand.FightAction.UNKNOWN, null);
     }
     
     /**
      * Parse natural language input into StoreCommand
-     * Only BUY, SELL, and DONE commands are supported
+     * Only BUY, SELL, LIST, and DONE commands are supported
      * 
      * @param input Natural language input from player
-     * @return StoreCommand with parsed action
+     * @return StoreCommand with parsed action (UNKNOWN if not recognized)
      */
     private StoreCommand parseStoreCommand(String input) {
         String normalized = input.toLowerCase().trim();
@@ -238,17 +247,17 @@ public class ActionCoordinatorService {
             // Try to extract item ID if present
             Long itemId = extractItemId(normalized);
             return new StoreCommand(StoreCommand.StoreAction.SELL, itemId);
-        } else if (normalized.matches(".*(buy|purchase|get).*")) {
+        } else if (normalized.matches(".*(buy|purchase|get|upgrade).*")) {
             // Try to extract item index if present
             Long itemId = extractItemId(normalized);
             return new StoreCommand(StoreCommand.StoreAction.BUY, itemId);
-        } else if (normalized.matches(".*(leave|exit|done|finish|goodbye).*")) {
+        } else if (normalized.matches(".*(leave|exit|done|finish|goodbye|go|back).*")) {
             return new StoreCommand(StoreCommand.StoreAction.DONE, null);
-        } else if (normalized.matches(".*(shop|enter|browse|view|list|inventory|show).*")) {
-            return new StoreCommand();
+        } else if (normalized.matches(".*(shop|enter|browse|view|list|inventory|show|items|look).*")) {
+            return new StoreCommand(StoreCommand.StoreAction.LIST, null);
         } else {
-            // Default to null action to show store context
-            return new StoreCommand();
+            // Unrecognized command
+            return new StoreCommand(StoreCommand.StoreAction.UNKNOWN, null);
         }
     }
     

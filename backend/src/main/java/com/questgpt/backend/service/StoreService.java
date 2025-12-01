@@ -89,12 +89,12 @@ public class StoreService {
         List<String> messages = new ArrayList<>();
         if (!alreadyInShop) {
             messages.add("You enter the shop and are greeted by " + currentShop.getNpcName() + ".");
-            messages.add(currentShop.getNpcDescription());
+            // NPC description is set via npcDescription field in Mappers, not in messages
         }
         
         StoreCommand.StoreAction action = (command != null) ? command.getAction() : null;
 
-        if (action == null) {
+        if (action == null || action == StoreCommand.StoreAction.LIST) {
             if (alreadyInShop) {
                 messages.add(currentShop.getNpcName() + " shows you the upgrades available.");
             }
@@ -103,7 +103,7 @@ public class StoreService {
                 case BUY:
                     // Purchase an upgrade by index (0=Weapon, 1=Armor, 2=Gem)
                     if (command.getItemId() == null) {
-                        messages.add("Error: No item index provided. Use 0 (Weapon), 1 (Armor), or 2 (Gem).");
+                        messages.add("Error: No item index provided. Use 'buy item 0' (Weapon), 'buy item 1' (Armor), or 'buy item 2' (Gem).");
                     } else {
                         try {
                             int itemIndex = command.getItemId().intValue();
@@ -128,9 +128,12 @@ public class StoreService {
                     sessionRepo.save(session);
                     return storyService.handleStoryPhase(token, "");
                     
+                case UNKNOWN:
+                    // Unrecognized command - show helpful error
+                    throw new IllegalArgumentException(
+                        "Unrecognized command. Valid actions: 'list', 'buy item [0-2]', or 'done'");
+                    
                 default:
-                    // Invalid command - store state doesn't change
-                    messages.add("Invalid command. Use 'buy item [0-2]' or 'done'.");
                     break;
             }
         }

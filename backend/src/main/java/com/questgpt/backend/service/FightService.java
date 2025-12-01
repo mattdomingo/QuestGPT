@@ -51,9 +51,6 @@ public class FightService {
     // Level progression constants
     private static final int ENEMIES_PER_LEVEL_UP = 3;
     
-    // UI formatting constants
-    private static final String BATTLE_STATUS_DIVIDER = "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━";
-    
     private final GameSessionRepository sessionRepo;
     private final EnemyRepository enemyRepo;
     private final BattleEventRepository battleRepo;
@@ -73,9 +70,9 @@ public class FightService {
      * Handle a fight action command from the player
      * 
      * @param token Session token for authentication
-     * @param command Fight command (ATTACK, DODGE, REST)
+     * @param command Fight command (ATTACK, DODGE, REST, or UNKNOWN)
      * @return SessionView with updated game state
-     * @throws IllegalArgumentException if session token is invalid
+     * @throws IllegalArgumentException if session token is invalid or command is unrecognized
      */
     @Transactional
     public SessionView handleFightAction(String token, FightCommand command) {
@@ -84,6 +81,12 @@ public class FightService {
             throw new IllegalArgumentException("Invalid session token");
         }
         GameSession session = sessionOpt.get();
+        
+        // Handle unrecognized commands
+        if (command.getAction() == FightCommand.FightAction.UNKNOWN) {
+            throw new IllegalArgumentException(
+                "Unrecognized command. Valid actions: 'attack', 'dodge', or 'rest'");
+        }
         
         session.setCurrentPhase(GameSession.GamePhase.FIGHT);
         
@@ -99,13 +102,16 @@ public class FightService {
         // Build complete status messages
         List<String> messages = new ArrayList<>();
         messages.addAll(turnMessages);
-        messages.addAll(buildFightStatusMessages(session, currentEnemy));
         
         // Check for victory/defeat
         if (currentEnemy.getHp() <= 0) {
             handleVictory(session, currentEnemy, messages, originalEnemyHp, originalPlayerHp);
         } else if (session.getCurrentHp() <= 0) {
             return handleDefeat(session, currentEnemy, messages);
+        } else {
+            // Battle continues - show status and action menu
+            messages.addAll(buildFightStatusMessages(session, currentEnemy));
+            messages.addAll(buildActionMenu());
         }
         
         return Mappers.toSessionView(session, messages, null, currentEnemy);
@@ -121,18 +127,26 @@ public class FightService {
      * @param originalEnemyHp The enemy's HP at the start of battle
      * @param originalPlayerHp The player's HP at the start of battle
      */
-    private void handleVictory(GameSession session, Enemy enemy, List<String> messages, 
+    private void handleVictory(GameSession session, Enemy enemy, List<String> messages,
                                int originalEnemyHp, int originalPlayerHp) {
-        messages.add("Victory! You defeated " + enemy.getName() + "!");
-        messages.add("You earned " + enemy.getCoins() + " coins!");
-        
         // Calculate accurate damage statistics
         int totalDamageDealt = originalEnemyHp; // Player dealt enough damage to reduce enemy HP to 0
         int totalDamageTaken = originalPlayerHp - session.getCurrentHp();
         
-        // Record the battle and update session
+        // Get coins earned from the enemy before recording battle
+        int coinsEarned = enemy.getCoins() != null ? enemy.getCoins() : 0;
+        
+        // Record the battle and update session (this updates coins, enemies defeated, level)
         recordBattle(session, enemy, totalDamageDealt, totalDamageTaken, true);
         session.setCurrentPhase(GameSession.GamePhase.REWARD);
+        
+        // Add victory messages
+        messages.add("═════ VICTORY ═════");
+        messages.add("You have defeated the " + enemy.getName() + "!");
+        messages.add("Coins earned: " + coinsEarned);
+        messages.add("Enemies defeated: " + session.getEnemiesDefeated());
+        messages.add("Current level: " + session.getLevel());
+        messages.add("Type 'fight' to face another foe or 'shop' to visit the merchant.");
     }
     
     /**
@@ -145,7 +159,9 @@ public class FightService {
      * @return SessionView with GAME_OVER phase
      */
     private SessionView handleDefeat(GameSession session, Enemy enemy, List<String> messages) {
-        messages.add("Defeat! You were defeated by " + enemy.getName() + "...");
+        messages.add("DEFEATED");
+        messages.add("You have fallen to the " + enemy.getName() + "...");
+        messages.add("Your quest ends here.");
         session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
         
         // Clean up session data on defeat - delegated to SessionManagementService
@@ -185,10 +201,8 @@ public class FightService {
                     enemy.setHp(enemy.getHp() - playerDamage);
                     session.setCurrentStamina(session.getCurrentStamina() - ATTACK_STAMINA_COST);
                     
-                    messages.add("You attack " + enemy.getName() + " for " + 
-                               playerDamage + " damage!");
-                    messages.add("Stamina: " + session.getCurrentStamina() + 
-                               "/" + session.getMaxStamina());
+                    messages.add("═════ You strike the " + enemy.getName() + "! ═════");
+                    messages.add("    → " + playerDamage + " damage dealt -" + ATTACK_STAMINA_COST + " stamina");
                 }
                 break;
                 
@@ -200,9 +214,8 @@ public class FightService {
                     // Player dodges
                     playerDodged = true;
                     session.setCurrentStamina(session.getCurrentStamina() - DODGE_STAMINA_COST);
-                    messages.add("You prepare to dodge the next attack!");
-                    messages.add("Stamina: " + session.getCurrentStamina() + 
-                               "/" + session.getMaxStamina());
+                    messages.add("═════ You brace yourself to evade... ═════");
+                    messages.add("    -" + DODGE_STAMINA_COST + " stamina");
                 }
                 break;
                 
@@ -218,10 +231,13 @@ public class FightService {
                            session.getMaxStamina())
                 );
                 
-                messages.add("You rest to recover stamina...");
-                messages.add("Recovered " + staminaRecovered + " stamina (now: " + 
-                           session.getCurrentStamina() + "/" + session.getMaxStamina() + ")");
+                messages.add("═════ You catch your breath... ═════");
+                messages.add("    +" + staminaRecovered + " stamina recovered");
                 break;
+                
+            default:
+                // UNKNOWN or any other action should have been caught earlier
+                throw new IllegalStateException("Invalid action reached battle turn: " + command.getAction());
         }
         
         // Enemy ALWAYS attacks (if still alive)
@@ -229,11 +245,12 @@ public class FightService {
             int enemyDamage = enemy.getDamage();
             
             if (playerDodged) {
-                messages.add("You successfully dodged " + enemy.getName() + "'s attack!");
+                messages.add("═════ The " + enemy.getName() + " lunges at you! ═════");
+                messages.add("    ✓ Evaded! No damage taken");
             } else {
                 session.setCurrentHp(session.getCurrentHp() - enemyDamage);
-                messages.add(enemy.getName() + " attacks you for " + 
-                           enemyDamage + " damage!");
+                messages.add("═════ The " + enemy.getName() + " strikes back! ═════");
+                messages.add("    → " + enemyDamage + " damage received");
             }
         }
         
@@ -271,13 +288,9 @@ public class FightService {
         Enemy currentEnemy = getOrSpawnEnemy(session);
         
         List<String> messages = new ArrayList<>();
-        messages.add("A wild " + currentEnemy.getName() + " appears!");
+        messages.add("═════ A " + currentEnemy.getName() + " blocks your path! ═════");
         messages.addAll(buildFightStatusMessages(session, currentEnemy));
-        messages.add("");
-        messages.add("Choose your action:");
-        messages.add("• 'attack' - Deal damage (costs " + ATTACK_STAMINA_COST + " stamina)");
-        messages.add("• 'dodge' - Avoid enemy's attack (costs " + DODGE_STAMINA_COST + " stamina)");
-        messages.add("• 'rest' - Recover " + REST_STAMINA_GAIN + " stamina");
+        messages.addAll(buildActionMenu());
         
         return Mappers.toSessionView(session, messages, null, currentEnemy);
     }
@@ -365,8 +378,8 @@ public class FightService {
      * @param messages List to add rest messages to
      */
     private void performForcedRest(GameSession session, List<String> messages) {
-        messages.add("Not enough stamina to perform that action! You must rest.");
-        messages.add("You are forced to rest due to exhaustion...");
+        messages.add("═════ Not enough stamina! ═════");
+        messages.add("→ You're forced to rest from exhaustion...");
         
         int newStamina = Math.min(
             session.getCurrentStamina() + REST_STAMINA_GAIN, 
@@ -374,8 +387,7 @@ public class FightService {
         );
         session.setCurrentStamina(newStamina);
         
-        messages.add("Recovered " + REST_STAMINA_GAIN + " stamina (now: " + 
-                   newStamina + "/" + session.getMaxStamina() + ")");
+        messages.add("    → " + REST_STAMINA_GAIN + " stamina recovered");
     }
     
     /**
@@ -388,16 +400,52 @@ public class FightService {
      */
     private List<String> buildFightStatusMessages(GameSession session, Enemy enemy) {
         List<String> status = new ArrayList<>();
+        int enemyHp = Math.max(enemy.getHp(), 0);
+        int enemyMaxHp = ENEMY_BASE_HP + (session.getLevel() * ENEMY_HP_PER_LEVEL);
+        String healthBar = buildHealthBar(enemyHp, enemyMaxHp, 20);
         
-        status.add(BATTLE_STATUS_DIVIDER);
-        status.add("BATTLE STATUS");
-        status.add(BATTLE_STATUS_DIVIDER);
-        status.add("Your HP: " + Math.max(session.getCurrentHp(), 0) + "/" + session.getMaxHp());
-        status.add("Your Stamina: " + session.getCurrentStamina() + "/" + session.getMaxStamina());
-        status.add(BATTLE_STATUS_DIVIDER);
-        status.add(enemy.getName() + " HP: " + Math.max(enemy.getHp(), 0));
-        status.add(BATTLE_STATUS_DIVIDER);
-        
+        status.add(enemy.getName().toUpperCase() + ": " + enemyHp + " HP " + healthBar);
         return status;
+    }
+    
+    /**
+     * Build a text-based health bar
+     * 
+     * @param currentHp Current HP value
+     * @param maxHp Maximum HP value
+     * @param barLength Length of the bar in characters
+     * @return Formatted health bar string
+     */
+    private String buildHealthBar(int currentHp, int maxHp, int barLength) {
+        double ratio = (double) currentHp / maxHp;
+        int filledLength = (int) Math.round(ratio * barLength);
+        
+        StringBuilder bar = new StringBuilder("[");
+        for (int i = 0; i < barLength; i++) {
+            if (i < filledLength) {
+                bar.append("█");
+            } else {
+                bar.append("░");
+            }
+        }
+        bar.append("]");
+        
+        return bar.toString();
+    }
+    
+    /**
+     * Build action menu for combat
+     * 
+     * @return List of formatted action menu messages
+     */
+    private List<String> buildActionMenu() {
+        List<String> menu = new ArrayList<>();
+        
+        menu.add("══════ ACTIONS ══════");
+        menu.add("  attack  │  Strike your enemy  (-" + ATTACK_STAMINA_COST + " stamina)");
+        menu.add("  dodge   │  Evade next attack  (-" + DODGE_STAMINA_COST + " stamina)");
+        menu.add("  rest    │  Recover stamina    (+" + REST_STAMINA_GAIN + " stamina)");
+        
+        return menu;
     }
 }

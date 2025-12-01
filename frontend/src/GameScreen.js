@@ -5,6 +5,38 @@ import TipsPanel from './components/TipsPanel';
 import gameApi from './services/api';
 import './GameScreen.css';
 
+const saveMessageHistory = (messages, sessionToken) => {
+  try {
+    const MAX_MESSAGES = 200;
+    const truncated = messages.slice(-MAX_MESSAGES);
+    localStorage.setItem(`messageHistory_${sessionToken}`, JSON.stringify(truncated));
+  } catch (e) {
+    console.warn('Could not save message history:', e);
+  }
+};
+
+const loadMessageHistory = (sessionToken) => {
+  try {
+    const stored = localStorage.getItem(`messageHistory_${sessionToken}`);
+    return stored ? JSON.parse(stored) : [];
+  } catch (e) {
+    return [];
+  }
+};
+
+const clearMessageHistory = (sessionToken) => {
+  try {
+    localStorage.removeItem(`messageHistory_${sessionToken}`);
+  } catch (e) {
+    // Ignore
+  }
+};
+
+const determineMessageType = (text) => {
+  if (text.toLowerCase().startsWith('error')) return 'error';
+  return 'system';
+};
+
 // Helper functions
 const getTipsForPhase = (phase) => {
   const tipsByPhase = {
@@ -76,8 +108,22 @@ export default function GameScreen() {
   const [sessionToken, setSessionToken] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingName, setPendingName] = useState(null); // For multi-step initialization
+  const [messageHistory, setMessageHistory] = useState([
+    {
+      id: 'welcome-0',
+      text: `Welcome to QuestGPT!
+
+To begin your adventure, please tell me your name.
+
+Example: "My name is Hero" or just "Hero"`,
+      phase: 'WELCOME',
+      type: 'system',
+      isUser: false
+    }
+  ]);
   
-  const [gameState, setGameState] = useState({
+  const buildInitialState = () => ({
     player: {
       rank: 'Novice',
       level: 1,
@@ -97,19 +143,18 @@ export default function GameScreen() {
     story: {
       text: `Welcome to QuestGPT!
 
-To begin your adventure, tell me your name and what type of character you want to be:
-• Heavy: High HP, High Damage, Slow
-• Light: Low HP, Low Damage, Fast
-• Balanced: Moderate HP, Damage, and Speed
+To begin your adventure, please tell me your name.
 
-Example: "My name is Hero and I want to be Heavy"`,
-      prompt: 'Enter your character details',
+Example: "My name is Hero" or just "Hero"`,
+      prompt: 'Enter your name',
       npcDescription: null,
       storeItems: []
     },
     phase: 'WELCOME',
     tips: getTipsForPhase('WELCOME')
   });
+
+  const [gameState, setGameState] = useState(buildInitialState());
 
   // Initialize game session from backend
   useEffect(() => {
@@ -130,6 +175,12 @@ Example: "My name is Hero and I want to be Heavy"`,
       updateGameStateFromSessionView(sessionView);
       setSessionToken(token);
       localStorage.setItem('gameSessionToken', token);
+
+      // Load message history from localStorage
+      const savedMessages = loadMessageHistory(token);
+      if (savedMessages && savedMessages.length > 0) {
+        setMessageHistory(savedMessages);
+      }
     } catch (err) {
       console.error('Failed to load session:', err);
       setError('Session expired or invalid. Please start a new game.');
@@ -170,6 +221,25 @@ Example: "My name is Hero and I want to be Heavy"`,
   };
 
   const updateGameStateFromSessionView = (sessionView) => {
+    // Add new messages to history
+    if (sessionView.messages && sessionView.messages.length > 0) {
+      const newMessages = sessionView.messages.map((text, idx) => ({
+        id: `${Date.now()}-${idx}`,
+        text,
+        phase: sessionView.phase,
+        type: determineMessageType(text),
+        isUser: false
+      }));
+
+      setMessageHistory(prev => {
+        const updated = [...prev, ...newMessages];
+        if (sessionToken) {
+          saveMessageHistory(updated, sessionToken);
+        }
+        return updated;
+      });
+    }
+
     setGameState(prev => ({
       ...prev,
       player: {
@@ -189,7 +259,6 @@ Example: "My name is Hero and I want to be Heavy"`,
       },
       inventory: Array.isArray(sessionView.inventory) ? sessionView.inventory : [],
       story: {
-        text: sessionView.messages?.join('\n\n') || 'Continue your adventure...',
         prompt: getPromptForPhase(sessionView.phase),
         npcDescription: sessionView.npcDescription || null,
         storeItems: sessionView.storeItems || []
@@ -202,20 +271,57 @@ Example: "My name is Hero and I want to be Heavy"`,
   const handleCommand = async (command) => {
     if (!command.trim()) return;
 
+    // Add user command to message history
+    const userMessage = {
+      id: `${Date.now()}-user`,
+      text: command,
+      phase: gameState.phase,
+      type: 'user',
+      isUser: true
+    };
+
+    setMessageHistory(prev => {
+      const updated = [...prev, userMessage];
+      if (sessionToken) {
+        saveMessageHistory(updated, sessionToken);
+      }
+      return updated;
+    });
+
     setLoading(true);
     setError(null);
 
     try {
       if (!sessionToken) {
-        const response = await gameApi.startGameNatural(command);
-        if (response.errorMessage) {
+        // Multi-step initialization: pass pendingName if we have one
+        const response = await gameApi.startGameNatural(command, pendingName);
+        
+        if (response.errorMessage && !response.parsedName) {
+          // True error - show it
           setError(response.errorMessage);
-        }
-        if (response.gameData) {
+        } else if (response.parsedName && !response.gameData) {
+          // Step 1 complete: name captured, need build type
+          setPendingName(response.parsedName);
+          
+          // Add system message asking for build type
+          const buildMessage = {
+            id: `${Date.now()}-system`,
+            text: response.message,
+            phase: 'WELCOME',
+            type: 'system',
+            isUser: false
+          };
+          setMessageHistory(prev => [...prev, buildMessage]);
+        } else if (response.gameData) {
+          // Session created successfully
           const token = response.gameData.sessionToken;
           setSessionToken(token);
+          setPendingName(null);
           localStorage.setItem('gameSessionToken', token);
           await loadSession(token);
+        } else if (response.message) {
+          // Some other message from backend
+          setError(response.message);
         }
       } else {
         const actionResp = await gameApi.submitAction(sessionToken, command);
@@ -235,6 +341,27 @@ Example: "My name is Hero and I want to be Heavy"`,
     }
   };
 
+  const handleNewGame = async () => {
+    if (loading) return; // prevent reset mid-request
+    
+    const tokenToDelete = sessionToken || localStorage.getItem('gameSessionToken');
+    
+    // Delete session from database if one exists
+    if (tokenToDelete) {
+      // Clear message history for this session
+      clearMessageHistory(tokenToDelete);
+      
+      // Delete session and associated data from backend
+      await gameApi.deleteSession(tokenToDelete);
+    }
+    
+    // Clear local storage
+    localStorage.removeItem('gameSessionToken');
+    
+    // Force hard refresh to reset all state
+    window.location.reload();
+  };
+
   if (loading && !sessionToken) {
     return (
       <div className="game-screen">
@@ -250,13 +377,25 @@ Example: "My name is Hero and I want to be Heavy"`,
         inventory={gameState.inventory}
         stats={gameState.stats}
       />
-      <StoryPanel 
-        storyData={gameState.story}
+      <StoryPanel
+        messages={messageHistory}
+        npcDescription={gameState.story.npcDescription}
+        storeItems={gameState.story.storeItems}
+        prompt={gameState.story.prompt}
         onCommand={handleCommand}
         loading={loading}
         error={error}
       />
       <TipsPanel tips={gameState.tips} />
+      <button
+        type="button"
+        className="new-game-btn"
+        onClick={handleNewGame}
+        disabled={loading}
+        aria-label="Start a new game"
+      >
+        New Game
+      </button>
     </div>
   );
 }
