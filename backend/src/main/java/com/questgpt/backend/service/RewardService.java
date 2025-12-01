@@ -9,7 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.dto.StoreCommand;
+import com.questgpt.backend.entity.BattleEvent;
 import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.repository.BattleEventRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.util.ActionParser;
 import com.questgpt.backend.util.ActionParser.ActionIntent;
@@ -25,12 +27,15 @@ import com.questgpt.backend.util.Mappers;
 public class RewardService {
     
     private final GameSessionRepository sessionRepo;
+    private final BattleEventRepository battleRepo;
     private final StoreService storeService;
     private final FightService fightService;
     
     public RewardService(GameSessionRepository sessionRepo,
+                         BattleEventRepository battleRepo,
                          StoreService storeService, FightService fightService) {
         this.sessionRepo = sessionRepo;
+        this.battleRepo = battleRepo;
         this.storeService = storeService;
         this.fightService = fightService;
     }
@@ -62,9 +67,14 @@ public class RewardService {
             return storeService.handleStoreAction(token, new StoreCommand());
         }
         
+        // Get coins earned from the most recent battle
+        List<BattleEvent> battles = battleRepo.findByGameSessionOrderByBattleTimeDesc(session);
+        Integer lastCoins = battles.isEmpty() ? null : battles.get(0).getCoinsEarned();
+        int coinsEarned = lastCoins != null ? lastCoins : 0;
+        
         List<String> messages = new ArrayList<>();
-        messages.add("Victory! You have defeated your enemy.");
-        messages.add("Coins earned: " + session.getCoins());
+        messages.add("═════ Victory! You have defeated your enemy. ═════");
+        messages.add("Coins earned: " + coinsEarned);
         messages.add("Enemies defeated: " + session.getEnemiesDefeated());
         messages.add("Current level: " + session.getLevel());
         messages.add("Type 'fight' to face another foe or 'shop' to visit the merchant.");

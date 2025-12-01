@@ -19,6 +19,7 @@ package com.questgpt.backend.dto;
 public class NaturalLanguageRequest {
     
     private String userInput;
+    private String previousName; // Name captured in previous step (for multi-step initialization)
 
     public NaturalLanguageRequest() {
     }
@@ -27,11 +28,24 @@ public class NaturalLanguageRequest {
         this.userInput = userInput;
     }
     
+    public NaturalLanguageRequest(String userInput, String previousName) {
+        this.userInput = userInput;
+        this.previousName = previousName;
+    }
+    
     public String getUserInput() {
         return userInput;
     }
 
     public void setUserInput(String userInput) {
         this.userInput = userInput;
+    }
+    
+    public String getPreviousName() {
+        return previousName;
+    }
+    
+    public void setPreviousName(String previousName) {
+        this.previousName = previousName;
     }
 }

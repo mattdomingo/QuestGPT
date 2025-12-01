@@ -29,18 +29,24 @@ export const gameApi = {
 
   /**
    * Start a new game from natural language input
-   * @param {string} userInput - Natural language description (name + build type)
-   * @returns {Promise<Object>} NaturalLanguageResponse with game data
+   * Supports multi-step initialization (name first, then build type)
+   * @param {string} userInput - Natural language description (name or build type)
+   * @param {string} previousName - Name from previous step (if in step 2)
+   * @returns {Promise<Object>} NaturalLanguageResponse with game data or partial state
    */
-  async startGameNatural(userInput) {
+  async startGameNatural(userInput, previousName = null) {
+    const body = { userInput };
+    if (previousName) {
+      body.previousName = previousName;
+    }
     const response = await fetch(`${API_BASE_URL}/game/start-natural`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userInput })
+      body: JSON.stringify(body)
     });
     let data = null;
     try { data = await response.json(); } catch (_) { /* no body */ }
-    if (!response.ok) {
+    if (!response.ok && !data?.parsedName) {
       // Return a structured error object instead of throwing, so UI can show backend message
       return { errorMessage: data?.message || data?.errorMessage || `Start failed: ${response.status}` };
     }

@@ -4,6 +4,11 @@ public class NaturalLanguageResponse {
     private boolean success;
     private String message;
     private GameStartResponse gameData;
+    
+    // Partial parsing results for multi-step initialization
+    private String parsedName;      // Name extracted from input (if any)
+    private String parsedBuildType; // Build type extracted from input (if any)
+    private String initStep;        // Current initialization step: "name", "build", or "complete"
 
     public NaturalLanguageResponse() {
     }
@@ -12,6 +17,7 @@ public class NaturalLanguageResponse {
         this.gameData = gameData;
         this.success = true;
         this.message = "Natural language response received";
+        this.initStep = "complete";
     }
 
     // Constructor for when the natural language response is not a game start response
@@ -19,6 +25,16 @@ public class NaturalLanguageResponse {
         this.gameData = null;
         this.success = false;
         this.message = errorMessage;
+    }
+    
+    // Constructor for partial parsing (asking for next step)
+    public NaturalLanguageResponse(String message, String parsedName, String parsedBuildType, String initStep) {
+        this.success = false;
+        this.message = message;
+        this.gameData = null;
+        this.parsedName = parsedName;
+        this.parsedBuildType = parsedBuildType;
+        this.initStep = initStep;
     }
 
     public boolean isSuccess() {
@@ -43,5 +59,29 @@ public class NaturalLanguageResponse {
 
     public void setGameData(GameStartResponse gameData) {
         this.gameData = gameData;
+    }
+    
+    public String getParsedName() {
+        return parsedName;
+    }
+    
+    public void setParsedName(String parsedName) {
+        this.parsedName = parsedName;
+    }
+    
+    public String getParsedBuildType() {
+        return parsedBuildType;
+    }
+    
+    public void setParsedBuildType(String parsedBuildType) {
+        this.parsedBuildType = parsedBuildType;
+    }
+    
+    public String getInitStep() {
+        return initStep;
+    }
+    
+    public void setInitStep(String initStep) {
+        this.initStep = initStep;
     }
 }

@@ -2,8 +2,8 @@
 # Script to initialize the database after docker compose up
 # Run this on the VM after starting the MySQL container
 
-echo "Waiting for MySQL to be ready (30 seconds)..."
-sleep 30
+echo "Waiting for MySQL to be ready (10 seconds)..."
+sleep 10
 
 echo "Initializing database schema..."
 docker exec -i questgpt-mysql mysql -u root -p1234 << 'EOF'
