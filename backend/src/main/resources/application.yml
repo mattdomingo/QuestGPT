@@ -20,7 +20,7 @@ server:
 # LLM Configuration (OLLAMA on VM via SSH tunnel)
 llm:
   base-url: ${LLM_BASE_URL:http://localhost:11434}
-  model: ${LLM_MODEL:gemma3:1b}
+  model: ${LLM_MODEL:gemma3:4b}
   timeout: ${LLM_TIMEOUT:30000}  # 30 seconds
 
 ---
