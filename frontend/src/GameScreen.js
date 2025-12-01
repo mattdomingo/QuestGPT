@@ -5,6 +5,38 @@ import TipsPanel from './components/TipsPanel';
 import gameApi from './services/api';
 import './GameScreen.css';
 
+const saveMessageHistory = (messages, sessionToken) => {
+  try {
+    const MAX_MESSAGES = 200;
+    const truncated = messages.slice(-MAX_MESSAGES);
+    localStorage.setItem(`messageHistory_${sessionToken}`, JSON.stringify(truncated));
+  } catch (e) {
+    console.warn('Could not save message history:', e);
+  }
+};
+
+const loadMessageHistory = (sessionToken) => {
+  try {
+    const stored = localStorage.getItem(`messageHistory_${sessionToken}`);
+    return stored ? JSON.parse(stored) : [];
+  } catch (e) {
+    return [];
+  }
+};
+
+const clearMessageHistory = (sessionToken) => {
+  try {
+    localStorage.removeItem(`messageHistory_${sessionToken}`);
+  } catch (e) {
+    // Ignore
+  }
+};
+
+const determineMessageType = (text) => {
+  if (text.toLowerCase().startsWith('error')) return 'error';
+  return 'system';
+};
+
 // Helper functions
 const getTipsForPhase = (phase) => {
   const tipsByPhase = {
@@ -76,6 +108,22 @@ export default function GameScreen() {
   const [sessionToken, setSessionToken] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [messageHistory, setMessageHistory] = useState([
+    {
+      id: 'welcome-0',
+      text: `Welcome to QuestGPT!
+
+To begin your adventure, tell me your name and what type of character you want to be:
+• Heavy: High HP, High Damage, Slow
+• Light: Low HP, Low Damage, Fast
+• Balanced: Moderate HP, Damage, and Speed
+
+Example: "My name is Hero and I want to be Heavy"`,
+      phase: 'WELCOME',
+      type: 'system',
+      isUser: false
+    }
+  ]);
   
   const buildInitialState = () => ({
     player: {
@@ -132,6 +180,12 @@ Example: "My name is Hero and I want to be Heavy"`,
       updateGameStateFromSessionView(sessionView);
       setSessionToken(token);
       localStorage.setItem('gameSessionToken', token);
+
+      // Load message history from localStorage
+      const savedMessages = loadMessageHistory(token);
+      if (savedMessages && savedMessages.length > 0) {
+        setMessageHistory(savedMessages);
+      }
     } catch (err) {
       console.error('Failed to load session:', err);
       setError('Session expired or invalid. Please start a new game.');
@@ -172,6 +226,25 @@ Example: "My name is Hero and I want to be Heavy"`,
   };
 
   const updateGameStateFromSessionView = (sessionView) => {
+    // Add new messages to history
+    if (sessionView.messages && sessionView.messages.length > 0) {
+      const newMessages = sessionView.messages.map((text, idx) => ({
+        id: `${Date.now()}-${idx}`,
+        text,
+        phase: sessionView.phase,
+        type: determineMessageType(text),
+        isUser: false
+      }));
+
+      setMessageHistory(prev => {
+        const updated = [...prev, ...newMessages];
+        if (sessionToken) {
+          saveMessageHistory(updated, sessionToken);
+        }
+        return updated;
+      });
+    }
+
     setGameState(prev => ({
       ...prev,
       player: {
@@ -191,7 +264,6 @@ Example: "My name is Hero and I want to be Heavy"`,
       },
       inventory: Array.isArray(sessionView.inventory) ? sessionView.inventory : [],
       story: {
-        text: sessionView.messages?.join('\n\n') || 'Continue your adventure...',
         prompt: getPromptForPhase(sessionView.phase),
         npcDescription: sessionView.npcDescription || null,
         storeItems: sessionView.storeItems || []
@@ -203,6 +275,23 @@ Example: "My name is Hero and I want to be Heavy"`,
 
   const handleCommand = async (command) => {
     if (!command.trim()) return;
+
+    // Add user command to message history
+    const userMessage = {
+      id: `${Date.now()}-user`,
+      text: command,
+      phase: gameState.phase,
+      type: 'user',
+      isUser: true
+    };
+
+    setMessageHistory(prev => {
+      const updated = [...prev, userMessage];
+      if (sessionToken) {
+        saveMessageHistory(updated, sessionToken);
+      }
+      return updated;
+    });
 
     setLoading(true);
     setError(null);
@@ -264,8 +353,11 @@ Example: "My name is Hero and I want to be Heavy"`,
         inventory={gameState.inventory}
         stats={gameState.stats}
       />
-      <StoryPanel 
-        storyData={gameState.story}
+      <StoryPanel
+        messages={messageHistory}
+        npcDescription={gameState.story.npcDescription}
+        storeItems={gameState.story.storeItems}
+        prompt={gameState.story.prompt}
         onCommand={handleCommand}
         loading={loading}
         error={error}

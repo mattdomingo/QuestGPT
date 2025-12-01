@@ -192,12 +192,128 @@ html, body, #root{ height:100%; }
 /* CENTER CONTENT */
 .content{
   background: #2f2f2f;
-  display: grid;
-  grid-template-rows: 1fr auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .center-inner{
   padding: 24px 32px;
+}
+
+/* Message scroll container */
+.message-scroll-container {
+  flex: 1;
+  min-height: 0; /* Critical: allows flex item to shrink below content size */
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 24px 32px;
+  padding-bottom: 100px; /* Space for the input bar */
+  scroll-behavior: smooth;
+}
+
+.messages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+/* Message blocks */
+.message {
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+  border-left: 3px solid var(--accent);
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* User message styling */
+.message.user-message {
+  background: rgba(76, 175, 80, 0.1);
+  border-left-color: #4caf50;
+}
+
+.message-indicator {
+  color: #4caf50;
+  font-weight: bold;
+  margin-right: 8px;
+}
+
+/* System messages keep default yellow border */
+.message.message-system {
+  border-left-color: #ffb000;
+}
+
+/* Error message styling */
+.message.message-error {
+  background: rgba(255, 107, 107, 0.1);
+  border-left-color: #ff6b6b;
+}
+
+.message.message-loading {
+  border-left-color: #ffb000;
+  color: #ffb000;
+}
+
+.message.message-npc {
+  background: rgba(255, 165, 0, 0.1);
+  border-left-color: #ffa500;
+  font-style: italic;
+}
+
+/* Store items styling */
+.store-items-container {
+  margin-top: 16px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 6px;
+  border-left: 3px solid #4da6ff;
+}
+
+.store-items-title {
+  color: #ffb000;
+  font-weight: bold;
+  margin: 0 0 12px;
+}
+
+.store-item {
+  margin: 12px 0 12px 16px;
+  color: #e0e0e0;
+}
+
+.item-name {
+  color: #4da6ff;
+  font-weight: bold;
+}
+
+.item-description {
+  display: block;
+  margin-left: 16px;
+  font-size: 0.9em;
+  color: #b0b0b0;
+  margin-top: 4px;
+}
+
+/* Custom scrollbar */
+.message-scroll-container::-webkit-scrollbar {
+  width: 8px;
+}
+
+.message-scroll-container::-webkit-scrollbar-track {
+  background: #2b2b2b;
+}
+
+.message-scroll-container::-webkit-scrollbar-thumb {
+  background: #555;
+  border-radius: 4px;
+}
+
+.message-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: #666;
 }
 
 .story-text {
@@ -210,7 +326,13 @@ html, body, #root{ height:100%; }
 }
 
 .input-row{
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
   padding: 16px 24px 24px;
+  background: #2f2f2f;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .prompt-input{

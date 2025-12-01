@@ -43,9 +43,7 @@ erDiagram
         int session_id FK "References GameSession"
         string name "Enemy name"
         int hp "Enemy hit points"
-        int stamina "Enemy stamina points"
         int damage "Enemy attack damage"
-        int speed "Enemy action speed"
         int coins "Coins rewarded on defeat"
     }
 
