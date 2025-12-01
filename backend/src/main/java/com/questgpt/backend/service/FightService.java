@@ -99,7 +99,7 @@ public class FightService {
         
         // Check for victory/defeat
         if (currentEnemy.getHp() <= 0) {
-            handleVictory(session, currentEnemy, messages, originalEnemyHp, originalPlayerHp);
+            handleVictory(session, currentEnemy, originalEnemyHp, originalPlayerHp);
         } else if (session.getCurrentHp() <= 0) {
             return handleDefeat(session, currentEnemy, messages);
         } else {
@@ -114,19 +114,15 @@ public class FightService {
     /**
      * Handle player victory after defeating an enemy
      * Records battle statistics, awards coins, and transitions to REWARD phase
+     * Victory messages are handled by RewardService
      * 
      * @param session The game session
      * @param enemy The defeated enemy
-     * @param messages List to add victory messages to
      * @param originalEnemyHp The enemy's HP at the start of battle
      * @param originalPlayerHp The player's HP at the start of battle
      */
-    private void handleVictory(GameSession session, Enemy enemy, List<String> messages, 
+    private void handleVictory(GameSession session, Enemy enemy,
                                int originalEnemyHp, int originalPlayerHp) {
-        messages.add("═════ VICTORY ═════");
-        messages.add("The " + enemy.getName() + " collapses in defeat!");
-        messages.add("+" + enemy.getCoins() + " coins acquired");
-        
         // Calculate accurate damage statistics
         int totalDamageDealt = originalEnemyHp; // Player dealt enough damage to reduce enemy HP to 0
         int totalDamageTaken = originalPlayerHp - session.getCurrentHp();
@@ -361,8 +357,8 @@ public class FightService {
      * @param messages List to add rest messages to
      */
     private void performForcedRest(GameSession session, List<String> messages) {
-        messages.add("Not enough stamina!");
-        messages.add("You're forced to rest from exhaustion...");
+        messages.add("═════ Not enough stamina! ═════");
+        messages.add("→ You're forced to rest from exhaustion...");
         
         int newStamina = Math.min(
             session.getCurrentStamina() + REST_STAMINA_GAIN, 
@@ -370,7 +366,7 @@ public class FightService {
         );
         session.setCurrentStamina(newStamina);
         
-        messages.add("    +" + REST_STAMINA_GAIN + " stamina recovered");
+        messages.add("    → " + REST_STAMINA_GAIN + " stamina recovered");
     }
     
     /**
