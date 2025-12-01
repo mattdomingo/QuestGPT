@@ -5,9 +5,9 @@ SESSION_NAME="questgpt"
 BACKEND_PORT=8080
 FRONTEND_PORT=3000
 
-# SSH key paths for localhost.run (each gives a unique persistent URL)
-BACKEND_SSH_KEY="$HOME/.ssh/localhost_backend"   # Register with second email
-FRONTEND_SSH_KEY="$HOME/.ssh/id_ed25519"         # Your default key (or change to specific key)
+# SSH key path for backend tunnel (registered with second email for unique URL)
+BACKEND_SSH_KEY="$HOME/.ssh/localhost_backend"
+# Frontend uses default SSH key (auto-detected by SSH agent)
 
 # SSH options
 SSH_OPTS="-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ControlPath=none -o ServerAliveInterval=60"
@@ -53,9 +53,9 @@ tmux send-keys -t $SESSION_NAME:1 "ssh $SSH_OPTS -i $BACKEND_SSH_KEY -R 80:local
 echo "Starting Backend Tunnel (persistent URL)..."
 
 # 5. Window 2: Frontend Tunnel (Port 3000)
-# Use dedicated SSH key for persistent frontend URL
+# Use default SSH key for persistent frontend URL (let SSH find it automatically)
 tmux new-window -t $SESSION_NAME -n 'fe-tunnel'
-tmux send-keys -t $SESSION_NAME:2 "ssh $SSH_OPTS -i $FRONTEND_SSH_KEY -R 80:localhost:$FRONTEND_PORT localhost.run 2>&1 | tee /tmp/fe_tunnel_output.txt" C-m
+tmux send-keys -t $SESSION_NAME:2 "ssh $SSH_OPTS -R 80:localhost:$FRONTEND_PORT localhost.run 2>&1 | tee /tmp/fe_tunnel_output.txt" C-m
 echo "Starting Frontend Tunnel (persistent URL)..."
 
 # 6. Wait for tunnel URLs to be available
