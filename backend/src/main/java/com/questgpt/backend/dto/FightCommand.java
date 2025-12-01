@@ -11,7 +11,8 @@ public class FightCommand{
     public enum FightAction {
         ATTACK,
         DODGE,
-        REST //recover stamina
+        REST, //recover stamina
+        UNKNOWN //unrecognized command
     }
 
     //fields

@@ -11,7 +11,9 @@ public class StoreCommand {
     public enum StoreAction {
         BUY,    //buy item by index
         SELL,   //sell item by id (for reduced price)
-        DONE    //exit store phase
+        DONE,   //exit store phase
+        LIST,   //view store inventory
+        UNKNOWN //unrecognized command
     }
 
     //fields

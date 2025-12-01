@@ -108,17 +108,15 @@ export default function GameScreen() {
   const [sessionToken, setSessionToken] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [pendingName, setPendingName] = useState(null); // For multi-step initialization
   const [messageHistory, setMessageHistory] = useState([
     {
       id: 'welcome-0',
       text: `Welcome to QuestGPT!
 
-To begin your adventure, tell me your name and what type of character you want to be:
-• Heavy: High HP, High Damage, Slow
-• Light: Low HP, Low Damage, Fast
-• Balanced: Moderate HP, Damage, and Speed
+To begin your adventure, please tell me your name.
 
-Example: "My name is Hero and I want to be Heavy"`,
+Example: "My name is Hero" or just "Hero"`,
       phase: 'WELCOME',
       type: 'system',
       isUser: false
@@ -145,13 +143,10 @@ Example: "My name is Hero and I want to be Heavy"`,
     story: {
       text: `Welcome to QuestGPT!
 
-To begin your adventure, tell me your name and what type of character you want to be:
-• Heavy: High HP, High Damage, Slow
-• Light: Low HP, Low Damage, Fast
-• Balanced: Moderate HP, Damage, and Speed
+To begin your adventure, please tell me your name.
 
-Example: "My name is Hero and I want to be Heavy"`,
-      prompt: 'Enter your character details',
+Example: "My name is Hero" or just "Hero"`,
+      prompt: 'Enter your name',
       npcDescription: null,
       storeItems: []
     },
@@ -296,15 +291,35 @@ Example: "My name is Hero and I want to be Heavy"`,
 
     try {
       if (!sessionToken) {
-        const response = await gameApi.startGameNatural(command);
-        if (response.errorMessage) {
+        // Multi-step initialization: pass pendingName if we have one
+        const response = await gameApi.startGameNatural(command, pendingName);
+        
+        if (response.errorMessage && !response.parsedName) {
+          // True error - show it
           setError(response.errorMessage);
-        }
-        if (response.gameData) {
+        } else if (response.parsedName && !response.gameData) {
+          // Step 1 complete: name captured, need build type
+          setPendingName(response.parsedName);
+          
+          // Add system message asking for build type
+          const buildMessage = {
+            id: `${Date.now()}-system`,
+            text: response.message,
+            phase: 'WELCOME',
+            type: 'system',
+            isUser: false
+          };
+          setMessageHistory(prev => [...prev, buildMessage]);
+        } else if (response.gameData) {
+          // Session created successfully
           const token = response.gameData.sessionToken;
           setSessionToken(token);
+          setPendingName(null);
           localStorage.setItem('gameSessionToken', token);
           await loadSession(token);
+        } else if (response.message) {
+          // Some other message from backend
+          setError(response.message);
         }
       } else {
         const actionResp = await gameApi.submitAction(sessionToken, command);

@@ -153,10 +153,13 @@ public class GameController {
      * POST /api/game/start-natural
      * 
      * Create a new game session from natural language input.
-     * Parses user text to extract player name and build type.
+     * Supports multi-step initialization:
+     * - Step 1: Ask for player name
+     * - Step 2: Ask for build type
+     * - Complete: Create session with both values
      * 
-     * @param request Natural language input from user
-     * @return Response with game data or error message
+     * @param request Natural language input from user (may include previousName from step 1)
+     * @return Response with game data, partial data (asking for next step), or error message
      */
     @PostMapping("/start-natural")
     public ResponseEntity<NaturalLanguageResponse> startGameFromNaturalLanguage(
@@ -165,49 +168,115 @@ public class GameController {
         try {
             if (request.getUserInput() == null || request.getUserInput().trim().isEmpty()) {
                 NaturalLanguageResponse errorResponse = new NaturalLanguageResponse(
-                    "Please tell me your name and what type of character you want to be!"
+                    "Please tell me your name to begin your adventure!",
+                    null, null, "name"
                 );
                 return ResponseEntity.badRequest().body(errorResponse);
             }
             
-            // Parse natural language
-            NaturalLanguageParser.ParseResult parsed = 
-                NaturalLanguageParser.parse(request.getUserInput());
+            String userInput = request.getUserInput().trim();
+            String previousName = request.getPreviousName();
             
-            if (!parsed.isValid()) {
-                NaturalLanguageResponse errorResponse = new NaturalLanguageResponse(
-                    parsed.getMissingFieldsMessage()
+            // If we have a previous name from step 1, we're in step 2 (build selection)
+            if (previousName != null && !previousName.isEmpty()) {
+                // Try to parse build type from current input
+                GameSession.BuildType buildType = NaturalLanguageParser.parseBuildOnly(userInput);
+                
+                if (buildType == null) {
+                    // Build type not found, ask again
+                    NaturalLanguageResponse response = new NaturalLanguageResponse(
+                        "I didn't recognize that build type. Please choose: Heavy, Light, or Balanced.",
+                        previousName, null, "build"
+                    );
+                    return ResponseEntity.badRequest().body(response);
+                }
+                
+                // We have both name and build - create the session
+                GameSession session = sessionService.createSession(previousName, buildType);
+                
+                GameStartResponse gameData = new GameStartResponse(
+                    session.getSessionToken(),
+                    session.getPlayerName(),
+                    session.getBuildType().name(),
+                    session.getMaxHp(),
+                    session.getCurrentHp(),
+                    session.getDamage(),
+                    session.getSpeed(),
+                    session.getCoins(),
+                    session.getCurrentPhase().name(),
+                    session.getLevel(),
+                    session.getEnemiesDefeated()
                 );
-                return ResponseEntity.badRequest().body(errorResponse);
+                
+                NaturalLanguageResponse response = new NaturalLanguageResponse(gameData);
+                logger.info("Natural language session created: player={}, build={}", 
+                        previousName, buildType);
+                
+                return ResponseEntity.status(HttpStatus.CREATED).body(response);
             }
             
-            // Create session using existing service
-            GameSession session = sessionService.createSession(
-                parsed.getPlayerName(),
-                parsed.getBuildType()
+            // Step 1: We're looking for a name (and possibly build type too)
+            NaturalLanguageParser.ParseResult parsed = NaturalLanguageParser.parse(userInput);
+            
+            // If both name and build are found, create the session immediately
+            if (parsed.isValid()) {
+                GameSession session = sessionService.createSession(
+                    parsed.getPlayerName(),
+                    parsed.getBuildType()
+                );
+                
+                GameStartResponse gameData = new GameStartResponse(
+                    session.getSessionToken(),
+                    session.getPlayerName(),
+                    session.getBuildType().name(),
+                    session.getMaxHp(),
+                    session.getCurrentHp(),
+                    session.getDamage(),
+                    session.getSpeed(),
+                    session.getCoins(),
+                    session.getCurrentPhase().name(),
+                    session.getLevel(),
+                    session.getEnemiesDefeated()
+                );
+                
+                NaturalLanguageResponse response = new NaturalLanguageResponse(gameData);
+                logger.info("Natural language session created: player={}, build={}", 
+                        parsed.getPlayerName(), parsed.getBuildType());
+                
+                return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            }
+            
+            // Only name found - ask for build type (step 2)
+            if (parsed.getPlayerName() != null) {
+                NaturalLanguageResponse response = new NaturalLanguageResponse(
+                    "Nice to meet you, " + parsed.getPlayerName() + "! Now choose your build type:\n\n" +
+                    "• Heavy: High HP, High Damage, Slow\n" +
+                    "• Light: Low HP, Low Damage, Fast\n" +
+                    "• Balanced: Moderate HP, Damage, and Speed",
+                    parsed.getPlayerName(), null, "build"
+                );
+                return ResponseEntity.ok(response);
+            }
+            
+            // Try to parse just a simple name (for inputs like just "Hero")
+            String simpleName = NaturalLanguageParser.parseNameOnly(userInput);
+            if (simpleName != null) {
+                NaturalLanguageResponse response = new NaturalLanguageResponse(
+                    "Nice to meet you, " + simpleName + "! Now choose your build type:\n\n" +
+                    "• Heavy: High HP, High Damage, Slow\n" +
+                    "• Light: Low HP, Low Damage, Fast\n" +
+                    "• Balanced: Moderate HP, Damage, and Speed",
+                    simpleName, null, "build"
+                );
+                return ResponseEntity.ok(response);
+            }
+            
+            // Nothing parseable - ask for name
+            NaturalLanguageResponse response = new NaturalLanguageResponse(
+                "I couldn't understand that. Please tell me your name (e.g., 'My name is Hero' or just 'Hero').",
+                null, null, "name"
             );
-            
-            // Build response
-            GameStartResponse gameData = new GameStartResponse(
-                session.getSessionToken(),
-                session.getPlayerName(),
-                session.getBuildType().name(),
-                session.getMaxHp(),
-                session.getCurrentHp(),
-                session.getDamage(),
-                session.getSpeed(),
-                session.getCoins(),
-                session.getCurrentPhase().name(),
-                session.getLevel(),
-                session.getEnemiesDefeated()
-            );
-            
-            NaturalLanguageResponse response = new NaturalLanguageResponse(gameData);
-            
-            logger.info("Natural language session created: player={}, build={}", 
-                    parsed.getPlayerName(), parsed.getBuildType());
-            
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            return ResponseEntity.badRequest().body(response);
             
         } catch (Exception e) {
             logger.error("Error in natural language game start", e);

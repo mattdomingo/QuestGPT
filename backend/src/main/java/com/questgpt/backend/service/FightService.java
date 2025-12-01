@@ -70,9 +70,9 @@ public class FightService {
      * Handle a fight action command from the player
      * 
      * @param token Session token for authentication
-     * @param command Fight command (ATTACK, DODGE, REST)
+     * @param command Fight command (ATTACK, DODGE, REST, or UNKNOWN)
      * @return SessionView with updated game state
-     * @throws IllegalArgumentException if session token is invalid
+     * @throws IllegalArgumentException if session token is invalid or command is unrecognized
      */
     @Transactional
     public SessionView handleFightAction(String token, FightCommand command) {
@@ -81,6 +81,12 @@ public class FightService {
             throw new IllegalArgumentException("Invalid session token");
         }
         GameSession session = sessionOpt.get();
+        
+        // Handle unrecognized commands
+        if (command.getAction() == FightCommand.FightAction.UNKNOWN) {
+            throw new IllegalArgumentException(
+                "Unrecognized command. Valid actions: 'attack', 'dodge', or 'rest'");
+        }
         
         session.setCurrentPhase(GameSession.GamePhase.FIGHT);
         
@@ -127,6 +133,9 @@ public class FightService {
         int totalDamageDealt = originalEnemyHp; // Player dealt enough damage to reduce enemy HP to 0
         int totalDamageTaken = originalPlayerHp - session.getCurrentHp();
         
+        // Get coins earned from the enemy before recording battle
+        int coinsEarned = enemy.getCoins() != null ? enemy.getCoins() : 0;
+        
         // Record the battle and update session (this updates coins, enemies defeated, level)
         recordBattle(session, enemy, totalDamageDealt, totalDamageTaken, true);
         session.setCurrentPhase(GameSession.GamePhase.REWARD);
@@ -134,7 +143,7 @@ public class FightService {
         // Add victory messages
         messages.add("═════ VICTORY ═════");
         messages.add("You have defeated the " + enemy.getName() + "!");
-        messages.add("Coins earned: " + session.getCoins());
+        messages.add("Coins earned: " + coinsEarned);
         messages.add("Enemies defeated: " + session.getEnemiesDefeated());
         messages.add("Current level: " + session.getLevel());
         messages.add("Type 'fight' to face another foe or 'shop' to visit the merchant.");
@@ -225,6 +234,10 @@ public class FightService {
                 messages.add("═════ You catch your breath... ═════");
                 messages.add("    +" + staminaRecovered + " stamina recovered");
                 break;
+                
+            default:
+                // UNKNOWN or any other action should have been caught earlier
+                throw new IllegalStateException("Invalid action reached battle turn: " + command.getAction());
         }
         
         // Enemy ALWAYS attacks (if still alive)
