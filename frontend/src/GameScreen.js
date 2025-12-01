@@ -125,7 +125,7 @@ Example: "My name is Hero and I want to be Heavy"`,
     }
   ]);
   
-  const [gameState, setGameState] = useState({
+  const buildInitialState = () => ({
     player: {
       rank: 'Novice',
       level: 1,
@@ -158,6 +158,8 @@ Example: "My name is Hero and I want to be Heavy"`,
     phase: 'WELCOME',
     tips: getTipsForPhase('WELCOME')
   });
+
+  const [gameState, setGameState] = useState(buildInitialState());
 
   // Initialize game session from backend
   useEffect(() => {
@@ -324,6 +326,18 @@ Example: "My name is Hero and I want to be Heavy"`,
     }
   };
 
+  const handleNewGame = () => {
+    if (loading) return; // prevent reset mid-request
+    
+    // Clear old session and reset to initial welcome state
+    localStorage.removeItem('gameSessionToken');
+    setSessionToken(null);
+    setError(null);
+    setGameState(buildInitialState());
+    
+    // User will enter their character details to start fresh backend session
+  };
+
   if (loading && !sessionToken) {
     return (
       <div className="game-screen">
@@ -349,6 +363,15 @@ Example: "My name is Hero and I want to be Heavy"`,
         error={error}
       />
       <TipsPanel tips={gameState.tips} />
+      <button
+        type="button"
+        className="new-game-btn"
+        onClick={handleNewGame}
+        disabled={loading}
+        aria-label="Start a new game"
+      >
+        New Game
+      </button>
     </div>
   );
 }
