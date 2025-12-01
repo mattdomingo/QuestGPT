@@ -99,7 +99,7 @@ public class FightService {
         
         // Check for victory/defeat
         if (currentEnemy.getHp() <= 0) {
-            handleVictory(session, currentEnemy, originalEnemyHp, originalPlayerHp);
+            handleVictory(session, currentEnemy, messages, originalEnemyHp, originalPlayerHp);
         } else if (session.getCurrentHp() <= 0) {
             return handleDefeat(session, currentEnemy, messages);
         } else {
@@ -114,22 +114,30 @@ public class FightService {
     /**
      * Handle player victory after defeating an enemy
      * Records battle statistics, awards coins, and transitions to REWARD phase
-     * Victory messages are handled by RewardService
      * 
      * @param session The game session
      * @param enemy The defeated enemy
+     * @param messages List to add victory messages to
      * @param originalEnemyHp The enemy's HP at the start of battle
      * @param originalPlayerHp The player's HP at the start of battle
      */
-    private void handleVictory(GameSession session, Enemy enemy,
+    private void handleVictory(GameSession session, Enemy enemy, List<String> messages,
                                int originalEnemyHp, int originalPlayerHp) {
         // Calculate accurate damage statistics
         int totalDamageDealt = originalEnemyHp; // Player dealt enough damage to reduce enemy HP to 0
         int totalDamageTaken = originalPlayerHp - session.getCurrentHp();
         
-        // Record the battle and update session
+        // Record the battle and update session (this updates coins, enemies defeated, level)
         recordBattle(session, enemy, totalDamageDealt, totalDamageTaken, true);
         session.setCurrentPhase(GameSession.GamePhase.REWARD);
+        
+        // Add victory messages
+        messages.add("═════ VICTORY ═════");
+        messages.add("You have defeated the " + enemy.getName() + "!");
+        messages.add("Coins earned: " + session.getCoins());
+        messages.add("Enemies defeated: " + session.getEnemiesDefeated());
+        messages.add("Current level: " + session.getLevel());
+        messages.add("Type 'fight' to face another foe or 'shop' to visit the merchant.");
     }
     
     /**
