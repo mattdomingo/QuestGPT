@@ -48,6 +48,10 @@ dependencies {
 	testRuntimeOnly 'com.h2database:h2'
 }
 
+tasks.named('bootJar') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 tasks.named('test') {
 	useJUnitPlatform()
 }

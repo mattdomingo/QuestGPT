@@ -25,11 +25,11 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addCorsMappings(CorsRegistry registry) { 
-        registry.addMapping("/api/**") // This is the path that will be allowed to be accessed
-                .allowedOrigins("http://localhost:3000")  // This is the origin that will be allowed to be accessed
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS") // This is the method that will be allowed to be accessed
-                .allowedHeaders("*") // This is the header that will be allowed to be accessed
-                .allowCredentials(true); // This is the credential that will be allowed to be accessed
+        registry.addMapping("/**") // Match ALL paths (API and others)
+                .allowedOriginPatterns("*")  // Allow any origin (needed for tunnels/dynamic public URLs)
+                .allowedMethods("*") // Allow ALL methods (GET, POST, PUT, DELETE, OPTIONS, etc.)
+                .allowedHeaders("*") // Allow ALL headers
+                .allowCredentials(true); // Allow credentials
     }
 }
 

@@ -11,7 +11,7 @@ function CrudTest() {
   const [playerName, setPlayerName] = useState("TestPlayer");
   const [buildType, setBuildType] = useState("Heavy");
 
-  const API_BASE = "http://localhost:8080/api";
+  const API_BASE = "/api";
 
   // CREATE - Add a new signal
   const handleCreate = async () => {
