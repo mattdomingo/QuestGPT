@@ -150,6 +150,54 @@ html, body, #root{ height:100%; }
   border-radius: 12px;
   padding: 12px;
   min-height: 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item-card {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 10px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+
+
+.item-card-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.item-card-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.item-card-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #e6e6e6;
+}
+
+.item-card-type {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  opacity: 0.9;
+}
+
+.item-card-icon {
+  font-size: 1.8rem;
+  opacity: 0.8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .item-entry {
