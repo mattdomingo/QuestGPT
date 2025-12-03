@@ -19,7 +19,6 @@ import com.questgpt.backend.util.ItemFactory.ItemType;
 import com.questgpt.backend.util.Mappers;
 import com.questgpt.backend.util.NpcNameGenerator;
 
-//TODO: Implement store items in sessionview on store command
 
 /**
  * StoreService.java
@@ -117,10 +116,7 @@ public class StoreService {
                         }
                     }
                     break;
-                    
-                case SELL:
-                    messages.add("Selling is no longer available. You can only upgrade your equipment.");
-                    break;
+
                     
                 case DONE:
                     // Exit shop and transition to next phase
