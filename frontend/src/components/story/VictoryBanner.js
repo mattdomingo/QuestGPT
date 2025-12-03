@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import './VictoryBanner.css';
 
-export default function VictoryBanner({ show }) {
+export default function VictoryBanner({ show, onComplete }) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -10,10 +10,11 @@ export default function VictoryBanner({ show }) {
       // Auto-hide after animation completes
       const timer = setTimeout(() => {
         setVisible(false);
+        if (onComplete) onComplete();
       }, 3000);
       return () => clearTimeout(timer);
     }
-  }, [show]);
+  }, [show, onComplete]);
 
   if (!visible) return null;
 

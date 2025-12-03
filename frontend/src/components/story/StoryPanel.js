@@ -12,6 +12,7 @@ export default function StoryPanel({
 }) {
   const [input, setInput] = useState('');
   const scrollRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -19,6 +20,13 @@ export default function StoryPanel({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
+
+  // Maintain focus on input after messages update
+  useEffect(() => {
+    if (inputRef.current && !loading) {
+      inputRef.current.focus();
+    }
+  }, [messages, loading]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -74,6 +82,7 @@ export default function StoryPanel({
       <div className="input-row">
         <form onSubmit={handleSubmit}>
           <input
+            ref={inputRef}
             className="prompt-input"
             placeholder={prompt || 'Enter command'}
             value={input}

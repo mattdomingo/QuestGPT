@@ -247,6 +247,8 @@ Example: "My name is Hero" or just "Hero"`,
     
     if (wasInFight && isNowReward) {
       setShowVictory(true);
+      // Auto-reset after banner shows
+      setTimeout(() => setShowVictory(false), 3100);
     }
     
     setGameState(prev => ({
