@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import VictoryBanner from './VictoryBanner';
 
 export default function StoryPanel({
   messages,
@@ -7,10 +8,11 @@ export default function StoryPanel({
   prompt,
   onCommand,
   loading,
-  error
+  error, phase, showVictory
 }) {
   const [input, setInput] = useState('');
   const scrollRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Auto-scroll to bottom when new messages arrive
   useEffect(() => {
@@ -18,6 +20,13 @@ export default function StoryPanel({
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
   }, [messages]);
+
+  // Maintain focus on input after messages update
+  useEffect(() => {
+    if (inputRef.current && !loading) {
+      inputRef.current.focus();
+    }
+  }, [messages, loading]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -29,8 +38,9 @@ export default function StoryPanel({
 
   return (
     <main className="content">
+      <VictoryBanner show={showVictory} />
       <div className="message-scroll-container" ref={scrollRef}>
-        <div className="messages-list">
+        <div className={`messages-list ${phase === 'REWARD' ? 'reward-phase' : ''}`}>
           {messages.map(msg => (
             <div key={msg.id} className={`message ${msg.isUser ? 'user-message' : `message-${msg.type}`}`}>
               {msg.isUser && <span className="message-indicator">&gt;</span>}
@@ -72,6 +82,7 @@ export default function StoryPanel({
       <div className="input-row">
         <form onSubmit={handleSubmit}>
           <input
+            ref={inputRef}
             className="prompt-input"
             placeholder={prompt || 'Enter command'}
             value={input}
