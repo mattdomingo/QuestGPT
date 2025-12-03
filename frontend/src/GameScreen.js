@@ -399,7 +399,7 @@ Example: "My name is Hero" or just "Hero"`,
         phase={gameState.phase}
         showVictory={showVictory}
       />
-      <TipsPanel tips={gameState.tips} />
+      <TipsPanel tips={gameState.tips} phase={gameState.phase} />
       <button
         type="button"
         className="new-game-btn"
