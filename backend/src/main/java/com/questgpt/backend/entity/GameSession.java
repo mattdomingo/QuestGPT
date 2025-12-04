@@ -138,7 +138,7 @@ public class GameSession {
         
         // Initialize stats based on build type if not already set
         if (currentHp == null && buildType != null) {
-            initializeStats(buildType);
+            initializeStats();
         }
         
         // Initialize player position to CENTER
@@ -171,10 +171,9 @@ public class GameSession {
     
     /**
      * Initialize player stats based on build type
-     * 
-     * @param type The build type chosen by player
+     * Uses the current buildType field to set up initial stats
      */
-    public void initializeStats(BuildType type) {
+    private void initializeStats() {
         this.weaponLevel = 1;
         this.armorLevel = 1;
         this.gemLevel = 1;
@@ -241,7 +240,7 @@ public class GameSession {
         this.sessionToken = sessionToken;
         this.playerName = playerName;
         this.buildType = buildType;
-        initializeStats(buildType);
+        initializeStats();
     }
     
     // Getters and Setters
