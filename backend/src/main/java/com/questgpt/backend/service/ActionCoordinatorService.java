@@ -106,7 +106,7 @@ public class ActionCoordinatorService {
                                              GameSession.GamePhase phase, ParsedAction parsedAction) {
         
         switch (phase) {
-            case WELCOME:
+            case WELCOME -> {
                 // WELCOME phase: allow FIGHT or SHOP to transition to respective phases
                 return switch (parsedAction.getIntent()) {
                     case FIGHT -> {
@@ -127,8 +127,9 @@ public class ActionCoordinatorService {
                         throw new IllegalArgumentException("Type 'fight' to begin combat or 'shop' to visit the store.");
                     }
                 };
+            }
                 
-            case SHOP:
+            case SHOP -> {
                 // SHOP phase: only process shop subcommands, block FIGHT and CONTINUE intents
                 if (parsedAction.getIntent() == ActionParser.ActionIntent.FIGHT) {
                     throw new IllegalArgumentException("You cannot fight while in the shop. Type 'done' to exit first.");
@@ -140,8 +141,9 @@ public class ActionCoordinatorService {
                 logger.debug("Processing SHOP phase action");
                 StoreCommand storeCommand = parseStoreCommand(userInput);
                 return storeService.handleStoreAction(sessionToken, storeCommand);
+            }
                 
-            case STORY:
+            case STORY -> {
                 // STORY phase: continue-only path to fight
                 return switch (parsedAction.getIntent()) {
                     case FIGHT, CONTINUE -> {
@@ -153,8 +155,9 @@ public class ActionCoordinatorService {
                         yield storyService.handleStoryPhase(sessionToken, userInput);
                     }
                 };
+            }
                 
-            case FIGHT:
+            case FIGHT -> {
                 // FIGHT phase: process fight commands, block SHOP intent
                 if (parsedAction.getIntent() == ActionParser.ActionIntent.SHOP) {
                     throw new IllegalArgumentException("You cannot visit the shop during combat!");
@@ -162,8 +165,9 @@ public class ActionCoordinatorService {
                 logger.debug("Processing FIGHT phase action");
                 FightCommand fightCommand = parseFightCommand(userInput);
                 return fightService.handleFightAction(sessionToken, fightCommand);
+            }
                 
-            case REWARD:
+            case REWARD -> {
                 // REWARD phase: allow FIGHT, CONTINUE, or SHOP intents for next action
                 return switch (parsedAction.getIntent()) {
                     case FIGHT, CONTINUE -> {
@@ -177,16 +181,15 @@ public class ActionCoordinatorService {
                     case UNKNOWN -> {
                         logger.warn("Unknown action in REWARD phase");
                         throw new IllegalArgumentException(
-                            "Unrecognized command. Type 'fight' to continue fighting or 'shop' to visit the merchant.");
+                                "Unrecognized command. Type 'fight' to continue fighting or 'shop' to visit the merchant.");
                     }
                 };
+            }
                 
-            case GAME_OVER:
-                // This should be handled above, but include for completeness
+            case GAME_OVER -> // This should be handled above, but include for completeness
                 throw new IllegalArgumentException("Game Over! Please start a new game.");
                 
-            default:
-                throw new IllegalStateException("Unknown game phase: " + phase);
+            default -> throw new IllegalStateException("Unknown game phase: " + phase);
         }
     }
     
@@ -266,7 +269,7 @@ public class ActionCoordinatorService {
     
     /**
      * Parse natural language input into StoreCommand
-     * Only BUY, SELL, LIST, and DONE commands are supported
+     * Only BUY and DONE commands are supported
      * 
      * @param input Natural language input from player
      * @return StoreCommand with parsed action (UNKNOWN if not recognized)
@@ -275,18 +278,15 @@ public class ActionCoordinatorService {
         String normalized = input.toLowerCase().trim();
         
         // Check for specific store actions
-        if (normalized.matches(".*(sell).*")) {
-            // Try to extract item ID if present
-            Long itemId = extractItemId(normalized);
-            return new StoreCommand(StoreCommand.StoreAction.SELL, itemId);
-        } else if (normalized.matches(".*(buy|purchase|get|upgrade).*")) {
+        if (normalized.matches(".*(buy|purchase|get|upgrade).*")) {
             // Try to extract item index if present
             Long itemId = extractItemId(normalized);
             return new StoreCommand(StoreCommand.StoreAction.BUY, itemId);
         } else if (normalized.matches(".*(leave|exit|done|finish|goodbye|go|back).*")) {
             return new StoreCommand(StoreCommand.StoreAction.DONE, null);
-        } else if (normalized.matches(".*(shop|enter|browse|view|list|inventory|show|items|look).*")) {
-            return new StoreCommand(StoreCommand.StoreAction.LIST, null);
+        } else if (normalized.matches(".*(shop|enter).*")) {
+            // Just entering shop - no specific action
+            return new StoreCommand(null, null);
         } else {
             // Unrecognized command
             return new StoreCommand(StoreCommand.StoreAction.UNKNOWN, null);
@@ -301,7 +301,7 @@ public class ActionCoordinatorService {
         Pattern itemIdPattern = Pattern.compile("(?:item|id)\\s+(\\d+)");
         Matcher matcher = itemIdPattern.matcher(input);
         if (matcher.find()) {
-            return Long.parseLong(matcher.group(1));
+            return Long.valueOf(matcher.group(1));
         }
         return null;
     }
