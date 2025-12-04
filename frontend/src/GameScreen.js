@@ -96,7 +96,7 @@ const calculateLevelProgress = (enemiesDefeated) => {
 const getPromptForPhase = (phase) => {
   const prompts = {
     WELCOME: 'What do you do?',
-    SHOP: 'Enter: list, buy [item], sell [item], or done',
+    SHOP: 'Enter: buy [item] or done',
     FIGHT: 'Enter: attack, dodge, rest, or run',
     STORY: 'What do you do next?',
     GAME_OVER: 'Game Over'
