@@ -25,6 +25,10 @@ package com.questgpt.backend.entity;
 
 import java.time.LocalDateTime;
 
+import com.questgpt.backend.util.ItemFactory;
+import com.questgpt.backend.util.ItemFactory.ItemAttributes;
+import com.questgpt.backend.util.ItemFactory.ItemType;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -34,10 +38,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
-import com.questgpt.backend.util.ItemFactory;
-import com.questgpt.backend.util.ItemFactory.ItemAttributes;
-import com.questgpt.backend.util.ItemFactory.ItemType;
-
 import jakarta.persistence.Table;
 
 @Entity
@@ -100,6 +100,13 @@ public class GameSession {
 
     @Column(name = "gem_level", nullable = false)
     private Integer gemLevel = 1;
+
+    // Healing Purchase Counts (for price scaling)
+    @Column(name = "heal_purchase_count", nullable = false)
+    private Integer healPurchaseCount = 0;
+
+    @Column(name = "stamina_purchase_count", nullable = false)
+    private Integer staminaPurchaseCount = 0;
     
     // Game Progress
     @Enumerated(EnumType.STRING)
@@ -412,5 +419,21 @@ public class GameSession {
 
     public void setGemLevel(Integer gemLevel) {
         this.gemLevel = gemLevel;
+    }
+
+    public Integer getHealPurchaseCount() {
+        return healPurchaseCount;
+    }
+
+    public void setHealPurchaseCount(Integer healPurchaseCount) {
+        this.healPurchaseCount = healPurchaseCount;
+    }
+
+    public Integer getStaminaPurchaseCount() {
+        return staminaPurchaseCount;
+    }
+
+    public void setStaminaPurchaseCount(Integer staminaPurchaseCount) {
+        this.staminaPurchaseCount = staminaPurchaseCount;
     }
 }
