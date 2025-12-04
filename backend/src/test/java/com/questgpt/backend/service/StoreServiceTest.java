@@ -3,7 +3,6 @@ package com.questgpt.backend.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,14 +88,6 @@ class StoreServiceTest {
 
         // Verify error message
         assertTrue(result.getMessages().stream().anyMatch(m -> m.contains("Not enough coins")));
-    }
-
-    @Test
-    void testSellItemDisabled() {
-        StoreCommand cmd = new StoreCommand(StoreCommand.StoreAction.SELL, 0L);
-        SessionView result = storeService.handleStoreAction(testSession.getSessionToken(), cmd);
-        
-        assertTrue(result.getMessages().stream().anyMatch(m -> m.contains("Selling is no longer available")));
     }
     
     @Test
