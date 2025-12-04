@@ -189,10 +189,19 @@ function StickFigure({ inventory = [] }) {
   );
 }
 
+// Calculate XP bar fill percentage from enemies defeated
+// Player levels up every 3 enemies, so bar fills 33.33% per enemy
+function calculateXPBarFill(enemiesDefeated) {
+  if (!enemiesDefeated || enemiesDefeated === 0) return 0;
+  const enemiesInCurrentLevel = enemiesDefeated % 3;
+  return (enemiesInCurrentLevel / 3) * 100;
+}
+
 export default function GameSidebar({ playerData, inventory, stats }) {
   const [activeTab, setActiveTab] = useState('vitals');
-  
-  const { rank = 'Novice', level = 1, levelProgress = 22, coins = 280 } = playerData;
+
+  const { rank = 'Novice', level = 1, coins = 280, enemiesDefeated = 0 } = playerData;
+  const xpBarFill = calculateXPBarFill(enemiesDefeated);
 
   const renderPanel = () => {
     switch (activeTab) {
@@ -216,7 +225,7 @@ export default function GameSidebar({ playerData, inventory, stats }) {
         <div className="title">{rank}</div>
         <div className="level">Lvl {String(level).padStart(2, '0')}</div>
         <div className="progress">
-          <div className="fill" style={{ width: `${levelProgress}%` }} />
+          <div className="fill" style={{ width: `${xpBarFill}%` }} />
         </div>
       </div>
 
