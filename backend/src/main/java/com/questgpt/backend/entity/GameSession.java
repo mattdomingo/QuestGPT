@@ -185,28 +185,25 @@ public class GameSession {
         if (buildType == null) return;
 
         // Base stats (Level 1 equivalent without items)
-        int baseHp = 0;
-        int baseDamage = 0;
-        int baseSpeed = 0;
         int baseStamina = 100;
-
-        switch (buildType) {
-            case HEAVY:
-                baseHp = 115;
-                baseDamage = 16;
-                baseSpeed = 4;
-                break;
-            case LIGHT:
-                baseHp = 62;
-                baseDamage = 10;
-                baseSpeed = 14;
-                break;
-            case BALANCED:
-                baseHp = 75;
-                baseDamage = 13;
-                baseSpeed = 8;
-                break;
-        }
+        
+        int baseHp = switch (buildType) {
+            case HEAVY -> 115;
+            case LIGHT -> 62;
+            case BALANCED -> 75;
+        };
+        
+        int baseDamage = switch (buildType) {
+            case HEAVY -> 16;
+            case LIGHT -> 10;
+            case BALANCED -> 13;
+        };
+        
+        int baseSpeed = switch (buildType) {
+            case HEAVY -> 4;
+            case LIGHT -> 14;
+            case BALANCED -> 8;
+        };
 
         // Add scaling for player level (e.g. small boost per level)
         int levelScale = this.level - 1;
