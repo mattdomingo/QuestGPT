@@ -207,13 +207,14 @@ public class FightService {
      * Process a single turn of directional combat
      * 
      * Rules:
-     * 1. Player executes action (Attack/Dodge/Rest) with direction
-     * 2. Enemy randomly chooses action (Attack/Dodge) and direction
-     * 3. Resolve outcomes based on positions:
-     *    - Attack hits if target is at attacked position
-     *    - Dodge moves to new position and evades attacks to other positions
-     *    - Rest doesn't change position
-     * 4. Only Dodge changes positions; Attack and Rest maintain current position
+     * 1. Both player and enemy declare actions at the same time
+     * 2. Actions resolve simultaneously based on STARTING positions:
+     *    - Attacks check if target was at attacked position at START of turn
+     *    - Dodges move to new position and evade incoming attacks
+     *    - If you attack where enemy dodges TO, you hit them there
+     *    - If you attack where enemy started and they dodge away, you miss
+     * 3. Position changes apply AFTER damage resolution
+     * 4. Enemy cannot dodge to their current position (must move to different position)
      * 
      * @param session The game session (modified in place)
      * @param enemy The current enemy (modified in place)
@@ -231,108 +232,138 @@ public class FightService {
         
         // Enemy: Randomly choose action and direction
         EnemyAction enemyAction = Math.random() < 0.5 ? EnemyAction.ATTACK : EnemyAction.DODGE;
-        Position enemyTargetPos = Position.random();
+        Position enemyTargetPos;
+        
+        // Ensure enemy doesn't dodge to same position
+        if (enemyAction == EnemyAction.DODGE) {
+            // Get list of valid dodge positions (not current position)
+            List<Position> validDodgePositions = new ArrayList<>();
+            for (Position pos : Position.values()) {
+                if (pos != startEnemyPos) {
+                    validDodgePositions.add(pos);
+                }
+            }
+            // Randomly select from valid positions
+            enemyTargetPos = validDodgePositions.get((int)(Math.random() * validDodgePositions.size()));
+        } else {
+            // For attacks, any direction is valid
+            enemyTargetPos = Position.random();
+        }
+        
+        // Calculate NEW positions (where each combatant will be after actions)
+        Position newPlayerPos = startPlayerPos;  // Default: stay in place
+        Position newEnemyPos = startEnemyPos;    // Default: stay in place
         
         boolean playerHitEnemy = false;
         boolean enemyHitPlayer = false;
         
-        // Execute player action
-        switch (command.getAction()) {
-            case ATTACK:
-                // Check stamina
-                if (session.getCurrentStamina() < ATTACK_STAMINA_COST) {
-                    performForcedRest(session, messages);
+         // Execute player action
+        FightAction playerAction = command.getAction();
+        Position playerTargetPos = command.getDirection();
+        
+        // Check player stamina and adjust action if needed
+        if (playerAction == FightAction.ATTACK && session.getCurrentStamina() < ATTACK_STAMINA_COST) {
+            playerAction = FightAction.REST;
+            playerTargetPos = startPlayerPos;
+        } else if (playerAction == FightAction.DODGE && session.getCurrentStamina() < DODGE_STAMINA_COST) {
+            playerAction = FightAction.REST;
+            playerTargetPos = startPlayerPos;
+        }
+        
+        // Calculate where player will end up
+        if (playerAction == FightAction.DODGE) {
+            newPlayerPos = playerTargetPos;
+        }
+        
+        // Calculate where enemy will end up
+        if (enemyAction == EnemyAction.DODGE) {
+            newEnemyPos = enemyTargetPos;
+        }
+        
+        
+        // PLAYER ATTACKS ENEMY
+        if (playerAction == FightAction.ATTACK) {
+            session.setCurrentStamina(session.getCurrentStamina() - ATTACK_STAMINA_COST);
+            messages.add("═════ You strike " + playerTargetPos.name() + "! ═════");
+            
+            // Hit if: attack targets where enemy ENDS UP after their action
+            if (playerTargetPos == newEnemyPos) {
+                // Direct hit, You attacked where they are/will be
+                enemy.setHp(enemy.getHp() - playerDamage);
+                playerHitEnemy = true;
+                messages.add("     Direct hit! → " + playerDamage + " damage dealt");
+            } else {
+                // Miss - they're not at that position after their action
+                if (enemyAction == EnemyAction.DODGE && playerTargetPos == startEnemyPos) {
+                    messages.add("     The " + enemy.getName() + " evades!");
                 } else {
-                    session.setCurrentStamina(session.getCurrentStamina() - ATTACK_STAMINA_COST);
-                    Position attackDir = command.getDirection();
-                    
-                    messages.add("═════ You strike " + attackDir.name() + "! ═════");
-                    
-                    // Check if attack hits (player attacks where enemy is)
-                    if (attackDir == enemyPos && enemyAction == EnemyAction.DODGE && enemyTargetPos != enemyPos) {
-                        // Enemy successfully dodges away from this position to a different position
-                        messages.add("     The " + enemy.getName() + " evades!");
-                    } else if (attackDir == enemyPos) {
-                        // Hit! Enemy is at that position and either:
-                        // - Not dodging, OR
-                        // - Dodging to the same position (not actually moving)
-                        enemy.setHp(enemy.getHp() - playerDamage);
-                        playerHitEnemy = true;
-                        messages.add("     Direct hit! → " + playerDamage + " damage dealt");
-                    } else {
-                        // Missed - enemy not at that position
-                        messages.add("     Missed! Enemy was at " + enemyPos.name());
-                    }
-                    messages.add("    -" + ATTACK_STAMINA_COST + " stamina");
-                    // Player stays in current position
+                    messages.add("     Missed!");
                 }
-                break;
-                
-            case DODGE:
-                // Check stamina
-                if (session.getCurrentStamina() < DODGE_STAMINA_COST) {
-                    performForcedRest(session, messages);
-                } else {
-                    session.setCurrentStamina(session.getCurrentStamina() - DODGE_STAMINA_COST);
-                    Position dodgeDir = command.getDirection();
-                    
-                    // Player moves to new position
-                    session.setPlayerPosition(dodgeDir);
-                    playerPos = dodgeDir;
-                    
-                    messages.add("═════ You dodge to " + dodgeDir.name() + "! ═════");
-                    messages.add("    -" + DODGE_STAMINA_COST + " stamina");
-                }
-                break;
-                
-            case REST:
-                // Player rests
-                int staminaRecovered = Math.min(
-                    session.getCurrentStamina() + REST_STAMINA_GAIN, 
-                    session.getMaxStamina()
-                ) - session.getCurrentStamina();
-                
-                session.setCurrentStamina(
-                    Math.min(session.getCurrentStamina() + REST_STAMINA_GAIN, 
-                           session.getMaxStamina())
-                );
-                
+            }
+            messages.add("    -" + ATTACK_STAMINA_COST + " stamina");
+        }
+        
+        // PLAYER DODGES
+        else if (playerAction == FightAction.DODGE) {
+            session.setCurrentStamina(session.getCurrentStamina() - DODGE_STAMINA_COST);
+            messages.add("═════ You dodge to " + playerTargetPos.name() + "! ═════");
+            messages.add("    -" + DODGE_STAMINA_COST + " stamina");
+        }
+        
+        // PLAYER RESTS
+        else if (playerAction == FightAction.REST) {
+            int staminaRecovered = Math.min(
+                session.getCurrentStamina() + REST_STAMINA_GAIN, 
+                session.getMaxStamina()
+            ) - session.getCurrentStamina();
+            
+            session.setCurrentStamina(
+                Math.min(session.getCurrentStamina() + REST_STAMINA_GAIN, 
+                       session.getMaxStamina())
+            );
+            
+            if (session.getCurrentStamina() == 0) {
+                messages.add("═════ No stamina! Forced to rest... ═════");
+            } else {
                 messages.add("═════ You catch your breath... ═════");
-                messages.add("    +" + staminaRecovered + " stamina recovered");
-                // Player stays in current position
-                break;
-                
-            default:
-                // UNKNOWN or any other action should have been caught earlier
-                throw new IllegalStateException("Invalid action reached battle turn: " + command.getAction());
+            }
+            messages.add("    +" + staminaRecovered + " stamina recovered");
         }
         
         // Execute enemy action
         if (enemy.getHp() > 0) {
             int enemyDamage = enemy.getDamage();
             
+            // ENEMY ATTACKS PLAYER
             if (enemyAction == EnemyAction.ATTACK) {
                 messages.add("═════ The " + enemy.getName() + " attacks " + enemyTargetPos.name() + "! ═════");
                 
-                // Check if enemy's attack hits player
-                if (enemyTargetPos == playerPos) {
-                    // Hit! Player is at that position
+                // Hit if: attack targets where player ENDS UP after their action
+                if (enemyTargetPos == newPlayerPos) {
+                    // Hit! Enemy attacked where you are/will be
                     session.setCurrentHp(session.getCurrentHp() - enemyDamage);
                     enemyHitPlayer = true;
                     messages.add("     " + enemyDamage + " damage received!");
                 } else {
                     // Missed
-                    messages.add("     You were at " + playerPos.name() + " - No damage!");
+                    if (playerAction == FightAction.DODGE && enemyTargetPos == startPlayerPos) {
+                        messages.add("     You evade!");
+                    } else {
+                        messages.add("     Missed!");
+                    }
                 }
-                // Enemy stays in current position
-                
-            } else { // EnemyAction.DODGE
-                // Enemy dodges to new position
-                enemy.setEnemyPosition(enemyTargetPos);
-                enemyPos = enemyTargetPos;
-                
+            }
+            
+            // ENEMY DODGES
+            else { // EnemyAction.DODGE
                 messages.add("═════ The " + enemy.getName() + " dodges to " + enemyTargetPos.name() + "! ═════");
             }
+        }
+        
+        // apply position changes
+        session.setPlayerPosition(newPlayerPos);
+        if (enemy.getHp() > 0) {
+            enemy.setEnemyPosition(newEnemyPos);
         }
         
         // Show current positions
