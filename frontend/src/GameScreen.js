@@ -133,7 +133,8 @@ Example: "My name is Hero" or just "Hero"`,
       maxHp: 100,
       stamina: 75,
       maxStamina: 100,
-      coins: 0
+      coins: 0,
+      enemiesDefeated: 0
     },
     inventory: [],
     stats: {
@@ -202,7 +203,8 @@ Example: "My name is Hero" or just "Hero"`,
         maxHp: session.maxHp,
         stamina: session.currentStamina,
         maxStamina: session.maxStamina,
-        coins: session.coins
+        coins: session.coins,
+        enemiesDefeated: session.enemiesDefeated
       },
       stats: {
         maxHp: session.maxHp,
@@ -261,7 +263,8 @@ Example: "My name is Hero" or just "Hero"`,
         maxHp: sessionView.maxHp,
         stamina: sessionView.currentStamina,
         maxStamina: sessionView.maxStamina,
-        coins: sessionView.coins
+        coins: sessionView.coins,
+        enemiesDefeated: sessionView.enemiesDefeated ?? 0
       },
       stats: {
         maxHp: sessionView.maxHp,

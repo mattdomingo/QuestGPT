@@ -48,6 +48,7 @@ public final class Mappers {
         view.setMaxStamina(session.getMaxStamina());
         view.setLevel(session.getLevel());
         view.setCoins(session.getCoins());
+        view.setEnemiesDefeated(session.getEnemiesDefeated());
 
         //enemy info (can be null if not in combat)
         if(currentEnemy != null){

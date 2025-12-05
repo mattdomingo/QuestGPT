@@ -25,6 +25,7 @@ public class SessionView{
     private int maxStamina;
     private int level;
     private int coins;
+    private int enemiesDefeated;
 
     //enemy info (null if not in FIGHT phase)
     private String enemyName;
@@ -183,6 +184,13 @@ public class SessionView{
     }
     public void setCoins(int coins) {
         this.coins = coins;
+    }
+
+    public int getEnemiesDefeated() {
+        return enemiesDefeated;
+    }
+    public void setEnemiesDefeated(int enemiesDefeated) {
+        this.enemiesDefeated = enemiesDefeated;
     }
 
     public String getEnemyName() {
