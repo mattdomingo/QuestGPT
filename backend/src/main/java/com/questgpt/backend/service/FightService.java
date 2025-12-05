@@ -367,7 +367,6 @@ public class FightService {
         }
         
         // Show current positions
-        messages.add("");
         messages.add("Positions - You: " + session.getPlayerPosition().name() + " | " + 
                     enemy.getName() + ": " + enemy.getEnemyPosition().name());
         
