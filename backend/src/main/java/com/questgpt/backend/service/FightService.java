@@ -73,14 +73,14 @@ public class FightService {
     private static final int ENEMY_LOW_STAMINA_THRESHOLD = 20;
     
     // Enemy stat scaling constants
-    private static final int ENEMY_BASE_HP = 50;
-    private static final int ENEMY_HP_PER_LEVEL = 10;
-    private static final int ENEMY_BASE_DAMAGE = 10;
-    private static final int ENEMY_DAMAGE_PER_LEVEL = 2;
+    private static final int ENEMY_BASE_HP = 70;          // was 50
+    private static final int ENEMY_HP_PER_LEVEL = 15;     // was 10
+    private static final int ENEMY_BASE_DAMAGE = 14;      // was 10
+    private static final int ENEMY_DAMAGE_PER_LEVEL = 3;  // was 2
     private static final int ENEMY_BASE_COINS = 20;
     private static final int ENEMY_COINS_PER_LEVEL = 5;
-    private static final int ENEMY_BASE_STAMINA = 50;
-    private static final int ENEMY_STAMINA_PER_LEVEL = 10;
+    private static final int ENEMY_BASE_STAMINA = 70;       // was 50
+    private static final int ENEMY_STAMINA_PER_LEVEL = 12;  // was 10
     
     // Level progression constants
     private static final int ENEMIES_PER_LEVEL_UP = 3;
