@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.questgpt.backend.dto.FightCommand;
+import com.questgpt.backend.dto.FightCommand.FightAction;
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.BattleEvent;
 import com.questgpt.backend.entity.Enemy;
@@ -135,9 +136,8 @@ public class FightService {
         } else if (session.getCurrentHp() <= 0) {
             return handleDefeat(session, currentEnemy, messages);
         } else {
-            // Battle continues - show status and action menu
+            // Battle continues - show status
             messages.addAll(buildFightStatusMessages(session, currentEnemy));
-            messages.addAll(buildActionMenu());
         }
         
         return Mappers.toSessionView(session, messages, null, currentEnemy);
@@ -227,8 +227,8 @@ public class FightService {
         List<String> messages = new ArrayList<>();
         
         // Get current positions
-        Position playerPos = session.getPlayerPosition();
-        Position enemyPos = enemy.getEnemyPosition();
+        Position startPlayerPos = session.getPlayerPosition();
+        Position startEnemyPos = enemy.getEnemyPosition();
         
         // Enemy: Randomly choose action and direction
         EnemyAction enemyAction = Math.random() < 0.5 ? EnemyAction.ATTACK : EnemyAction.DODGE;
@@ -325,7 +325,7 @@ public class FightService {
             if (session.getCurrentStamina() == 0) {
                 messages.add("═════ No stamina! Forced to rest... ═════");
             } else {
-                messages.add("═════ You catch your breath... ═════");
+                messages.add("═════ You have to catch your breath... ═════");
             }
             messages.add("    +" + staminaRecovered + " stamina recovered");
         }
@@ -503,7 +503,7 @@ public class FightService {
      */
     private void performForcedRest(GameSession session, List<String> messages) {
         messages.add("═════ Not enough stamina! ═════");
-        messages.add("→ You're forced to rest from exhaustion...");
+        messages.add(" You're forced to rest from exhaustion...");
         
         int newStamina = Math.min(
             session.getCurrentStamina() + REST_STAMINA_GAIN, 
@@ -511,7 +511,7 @@ public class FightService {
         );
         session.setCurrentStamina(newStamina);
         
-        messages.add("    → " + REST_STAMINA_GAIN + " stamina recovered");
+        messages.add("     " + REST_STAMINA_GAIN + " stamina recovered");
     }
     
     /**
