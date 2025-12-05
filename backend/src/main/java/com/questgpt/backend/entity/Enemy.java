@@ -19,19 +19,11 @@ import jakarta.persistence.Table;
  * Persisting enemy data
  * Keeps track of enemy types in the game (per session)
  * 
- * Enhanced with directional combat mechanics:
- * - Enemy position (LEFT, CENTER, RIGHT) for positional combat
- * - Enemy randomly selects actions (ATTACK or DODGE) and directions
- * 
- * Note: Stamina and Speed fields were removed as they were not used in combat mechanics.
- * - Stamina: Enemies always attack regardless of stamina
- * - Speed: Turn order is fixed (player acts first, then enemy)
- * 
- * These could be re-added in the future if combat mechanics are expanded to include:
- * - Enemy stamina management (limiting enemy attacks)
- * - Speed-based turn order (faster combatants act first)
- * 
- * Database migration note: Remove stamina and speed columns from enemies table
+ * Combat mechanics:
+ * - Enemy has stamina that limits attacks (must rest when depleted)
+ * - Stamina scales with player level: 50 + (10 * level)
+ * - Enemy attacks cost 8 stamina, rest recovers 20 stamina
+ * - Enemy position field kept for legacy compatibility
  */
 @Entity
 @Table(name = "enemies")
@@ -57,7 +49,14 @@ public class Enemy {
     @Column(nullable = false)
     private Integer coins;
     
-    // Combat Position (for directional combat)
+    // Stamina for enemy action management
+    @Column(name = "current_stamina")
+    private Integer currentStamina;
+    
+    @Column(name = "max_stamina")
+    private Integer maxStamina;
+    
+    // Combat Position (for directional combat - legacy, kept for compatibility)
     @Enumerated(EnumType.STRING)
     @Column(name = "enemy_position", length = 10)
     private Position enemyPosition = Position.CENTER;
@@ -78,6 +77,20 @@ public class Enemy {
         this.coins = coins;
         this.gameSession = gameSession;
         this.enemyPosition = Position.CENTER;
+        // Default stamina values - should be set by FightService based on level
+        this.currentStamina = 50;
+        this.maxStamina = 50;
+    }
+    
+    public Enemy(String name, Integer hp, Integer damage, Integer coins, Integer maxStamina, GameSession gameSession) {
+        this.name = name;
+        this.hp = hp;
+        this.damage = damage;
+        this.coins = coins;
+        this.gameSession = gameSession;
+        this.enemyPosition = Position.CENTER;
+        this.maxStamina = maxStamina;
+        this.currentStamina = maxStamina;
     }
 
     //getters and setters
@@ -114,6 +127,20 @@ public class Enemy {
     }
     public void setCoins(Integer coins) {
         this.coins = coins;
+    }
+    
+    public Integer getCurrentStamina() {
+        return currentStamina;
+    }
+    public void setCurrentStamina(Integer currentStamina) {
+        this.currentStamina = currentStamina;
+    }
+    
+    public Integer getMaxStamina() {
+        return maxStamina;
+    }
+    public void setMaxStamina(Integer maxStamina) {
+        this.maxStamina = maxStamina;
     }
     
     public Position getEnemyPosition() {
