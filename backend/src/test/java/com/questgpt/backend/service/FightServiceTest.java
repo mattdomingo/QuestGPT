@@ -14,6 +14,7 @@ import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.BattleEvent;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.entity.Position;
 import com.questgpt.backend.entity.ShopEvent;
 import com.questgpt.backend.repository.BattleEventRepository;
 import com.questgpt.backend.repository.EnemyRepository;
@@ -116,7 +117,7 @@ class FightServiceTest {
         // Enemy attacks (200 damage). Player HP 100 -> -100.
         // Player defeated.
         
-        FightCommand command = new FightCommand(FightCommand.FightAction.ATTACK, null);
+        FightCommand command = new FightCommand(FightCommand.FightAction.ATTACK, Position.CENTER);
         
         // 3. Execute
         SessionView result = fightService.handleFightAction(testSession.getSessionToken(), command);
