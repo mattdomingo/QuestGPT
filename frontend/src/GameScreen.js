@@ -55,10 +55,11 @@ const getTipsForPhase = (phase) => {
       'Type "done" to leave the shop'
     ],
     FIGHT: [
-      'Type attack or fight to attack the enemy',
-      'Attack costs 10 stamina',
-      'You will be unable to attack if you run out of stamina',
-      'Be careful! You lose if your health drops to 0'
+      'ATTACK - costs 10 stamina, always hits',
+      'DODGE left/right - costs 10 stamina, 15 HP heal on success (fails: 50% dmg)',
+      'REST - gain 30 stamina; enemy gets a free attack if they have stamina',
+      'Watch enemy stamina: they must rest when low; rest safely if they are drained',
+      'You lose if HP hits 0; keep stamina to avoid being forced to rest'
     ],
     REWARD: [
       'Great win!',

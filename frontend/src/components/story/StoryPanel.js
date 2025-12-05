@@ -28,6 +28,23 @@ export default function StoryPanel({
     }
   }, [messages, loading]);
 
+  const classifyMessage = (text = '') => {
+    const lower = text.toLowerCase();
+    // Highest priority: damage taken
+    if (lower.match(/damage received|damage taken|you have fallen|defeated|fallen to the/)) {
+      return 'message-damage-taken';
+    }
+    // Stamina loss
+    if (lower.match(/enemy stamina:\s*-\d+|-\d+\s*stamina|not enough stamina/)) {
+      return 'message-stamina-loss';
+    }
+    // Positive: heals, stamina gain, damage dealt
+    if (lower.match(/stamina recovered|stamina:\s*\+\d+|\+\d+\s*stamina|heal|recovered|damage dealt|direct hit/)) {
+      return 'message-positive';
+    }
+    return '';
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
     if (input.trim() && !loading) {
@@ -42,7 +59,10 @@ export default function StoryPanel({
       <div className="message-scroll-container" ref={scrollRef}>
         <div className={`messages-list ${phase === 'REWARD' ? 'reward-phase' : ''}`}>
           {messages.map(msg => (
-            <div key={msg.id} className={`message ${msg.isUser ? 'user-message' : `message-${msg.type}`}`}>
+          <div
+            key={msg.id}
+            className={`message ${msg.isUser ? 'user-message' : `message-${msg.type}`} ${classifyMessage(msg.text)}`}
+          >
               {msg.isUser && <span className="message-indicator">&gt;</span>}
               {msg.text}
             </div>

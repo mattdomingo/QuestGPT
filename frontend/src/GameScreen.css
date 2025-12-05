@@ -266,6 +266,19 @@ html, body, #root{ height:100%; }
   font-style: italic;
 }
 
+/* Combat highlights */
+.message-damage-taken {
+  color: #ff6b6b;
+}
+
+.message-stamina-loss {
+  color: #ffb347;
+}
+
+.message-positive {
+  color: #6dd96d;
+}
+
 /* Store items styling */
 .store-items-container {
   margin-top: 16px;
