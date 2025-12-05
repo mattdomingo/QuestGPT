@@ -10,9 +10,9 @@ public class StoreCommand {
     //enum for all possible store actions
     public enum StoreAction {
         BUY,    //buy item by index
-        SELL,   //sell item by id (for reduced price)
+        @Deprecated SELL,   //deprecated - no longer supported
         DONE,   //exit store phase
-        LIST,   //view store inventory
+        @Deprecated LIST,   //deprecated - inventory always shown
         UNKNOWN //unrecognized command
     }
 

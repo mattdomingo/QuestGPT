@@ -3,7 +3,6 @@ package com.questgpt.backend.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,12 +53,12 @@ class StoreServiceTest {
 
     @Test
     void testBuyUpgradeSuccess() {
-        // Initial Weapon Level is 1. Cost for Level 2 is based on calculation (10*2 + 4*5 = 40?).
+        // Initial Weapon Level is 1. Cost for Level 2 is based on calculation (10*2 + 4*5 = 40).
         // Let's verify levels before
         assertEquals(1, testSession.getWeaponLevel());
         
-        // Execute Buy command for index 0 (Weapon)
-        StoreCommand cmd = new StoreCommand(StoreCommand.StoreAction.BUY, 0L);
+        // Execute Buy command for index 1 (Weapon)
+        StoreCommand cmd = new StoreCommand(StoreCommand.StoreAction.BUY, 1L);
         SessionView result = storeService.handleStoreAction(testSession.getSessionToken(), cmd);
         
         // Verify level increased
@@ -79,8 +78,8 @@ class StoreServiceTest {
         testSession.setCoins(0);
         testSession = sessionRepo.save(testSession);
 
-        // Try to buy weapon upgrade
-        StoreCommand cmd = new StoreCommand(StoreCommand.StoreAction.BUY, 0L);
+        // Try to buy weapon upgrade (index 1)
+        StoreCommand cmd = new StoreCommand(StoreCommand.StoreAction.BUY, 1L);
         SessionView result = storeService.handleStoreAction(testSession.getSessionToken(), cmd);
 
         // Verify level did NOT increase
@@ -89,14 +88,6 @@ class StoreServiceTest {
 
         // Verify error message
         assertTrue(result.getMessages().stream().anyMatch(m -> m.contains("Not enough coins")));
-    }
-
-    @Test
-    void testSellItemDisabled() {
-        StoreCommand cmd = new StoreCommand(StoreCommand.StoreAction.SELL, 0L);
-        SessionView result = storeService.handleStoreAction(testSession.getSessionToken(), cmd);
-        
-        assertTrue(result.getMessages().stream().anyMatch(m -> m.contains("Selling is no longer available")));
     }
     
     @Test
@@ -111,7 +102,7 @@ class StoreServiceTest {
         assertNotNull(response.getNpcName());
         assertTrue(!response.getStoreItems().isEmpty(), "Store items should be listed when viewing the shop");
         
-        // Verify store items are upgrades (Weapon, Armor, Gem)
-        assertEquals(3, response.getStoreItems().size());
+        // Verify store items include upgrades and consumables (Weapon, Armor, Gem, Candy Bar, Gatorade)
+        assertEquals(5, response.getStoreItems().size());
     }
 }

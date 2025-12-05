@@ -25,6 +25,10 @@ package com.questgpt.backend.entity;
 
 import java.time.LocalDateTime;
 
+import com.questgpt.backend.util.ItemFactory;
+import com.questgpt.backend.util.ItemFactory.ItemAttributes;
+import com.questgpt.backend.util.ItemFactory.ItemType;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -34,10 +38,6 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
-import com.questgpt.backend.util.ItemFactory;
-import com.questgpt.backend.util.ItemFactory.ItemAttributes;
-import com.questgpt.backend.util.ItemFactory.ItemType;
-
 import jakarta.persistence.Table;
 
 @Entity
@@ -100,6 +100,13 @@ public class GameSession {
 
     @Column(name = "gem_level", nullable = false)
     private Integer gemLevel = 1;
+
+    // Healing Purchase Counts (for price scaling)
+    @Column(name = "heal_purchase_count", nullable = false)
+    private Integer healPurchaseCount = 0;
+
+    @Column(name = "stamina_purchase_count", nullable = false)
+    private Integer staminaPurchaseCount = 0;
     
     // Game Progress
     @Enumerated(EnumType.STRING)
@@ -131,7 +138,7 @@ public class GameSession {
         
         // Initialize stats based on build type if not already set
         if (currentHp == null && buildType != null) {
-            initializeStats(buildType);
+            initializeStats();
         }
         
         // Initialize player position to CENTER
@@ -164,10 +171,9 @@ public class GameSession {
     
     /**
      * Initialize player stats based on build type
-     * 
-     * @param type The build type chosen by player
+     * Uses the current buildType field to set up initial stats
      */
-    public void initializeStats(BuildType type) {
+    private void initializeStats() {
         this.weaponLevel = 1;
         this.armorLevel = 1;
         this.gemLevel = 1;
@@ -179,28 +185,25 @@ public class GameSession {
         if (buildType == null) return;
 
         // Base stats (Level 1 equivalent without items)
-        int baseHp = 0;
-        int baseDamage = 0;
-        int baseSpeed = 0;
         int baseStamina = 100;
-
-        switch (buildType) {
-            case HEAVY:
-                baseHp = 115;
-                baseDamage = 16;
-                baseSpeed = 4;
-                break;
-            case LIGHT:
-                baseHp = 62;
-                baseDamage = 10;
-                baseSpeed = 14;
-                break;
-            case BALANCED:
-                baseHp = 75;
-                baseDamage = 13;
-                baseSpeed = 8;
-                break;
-        }
+        
+        int baseHp = switch (buildType) {
+            case HEAVY -> 115;
+            case LIGHT -> 62;
+            case BALANCED -> 75;
+        };
+        
+        int baseDamage = switch (buildType) {
+            case HEAVY -> 16;
+            case LIGHT -> 10;
+            case BALANCED -> 13;
+        };
+        
+        int baseSpeed = switch (buildType) {
+            case HEAVY -> 4;
+            case LIGHT -> 14;
+            case BALANCED -> 8;
+        };
 
         // Add scaling for player level (e.g. small boost per level)
         int levelScale = this.level - 1;
@@ -234,7 +237,7 @@ public class GameSession {
         this.sessionToken = sessionToken;
         this.playerName = playerName;
         this.buildType = buildType;
-        initializeStats(buildType);
+        initializeStats();
     }
     
     // Getters and Setters
@@ -412,5 +415,21 @@ public class GameSession {
 
     public void setGemLevel(Integer gemLevel) {
         this.gemLevel = gemLevel;
+    }
+
+    public Integer getHealPurchaseCount() {
+        return healPurchaseCount;
+    }
+
+    public void setHealPurchaseCount(Integer healPurchaseCount) {
+        this.healPurchaseCount = healPurchaseCount;
+    }
+
+    public Integer getStaminaPurchaseCount() {
+        return staminaPurchaseCount;
+    }
+
+    public void setStaminaPurchaseCount(Integer staminaPurchaseCount) {
+        this.staminaPurchaseCount = staminaPurchaseCount;
     }
 }

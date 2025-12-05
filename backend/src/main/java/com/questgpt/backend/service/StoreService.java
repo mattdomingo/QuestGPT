@@ -19,13 +19,12 @@ import com.questgpt.backend.util.ItemFactory.ItemType;
 import com.questgpt.backend.util.Mappers;
 import com.questgpt.backend.util.NpcNameGenerator;
 
-//TODO: Implement store items in sessionview on store command
 
 /**
  * StoreService.java
  * 
  * Service layer for handling shop/store workflows
- * Manages store inventory generation, buying, and selling items
+ * Manages store inventory generation and item purchasing
  * Integrates with LLM service to generate dynamic NPC descriptions
  */
 @Service
@@ -50,7 +49,7 @@ public class StoreService {
      * Handle a store action command from the player
      * 
      * @param token Session token for authentication
-     * @param command Store command (BUY, SELL, DONE) or null for simple viewing
+     * @param command Store command (BUY, DONE) or null for simple viewing
      * @return SessionView with updated game state and store inventory
      */
     @Transactional
@@ -94,33 +93,37 @@ public class StoreService {
         
         StoreCommand.StoreAction action = (command != null) ? command.getAction() : null;
 
-        if (action == null || action == StoreCommand.StoreAction.LIST) {
+        if (action == null) {
+            // No action specified - just show the shop
             if (alreadyInShop) {
-                messages.add(currentShop.getNpcName() + " shows you the upgrades available.");
+                messages.add(currentShop.getNpcName() + " shows you the available items.");
             }
         } else {
-            switch (action) {
+            @SuppressWarnings("deprecation") // Intentionally handling deprecated actions to provide user feedback
+            StoreCommand.StoreAction actionToProcess = action;
+            switch (actionToProcess) {
                 case BUY:
-                    // Purchase an upgrade by index (0=Weapon, 1=Armor, 2=Gem)
+                    // Purchase an item by index (1=Weapon, 2=Armor, 3=Gem, 4=Candy Bar, 5=Gatorade)
                     if (command.getItemId() == null) {
-                        messages.add("Error: No item index provided. Use 'buy item 0' (Weapon), 'buy item 1' (Armor), or 'buy item 2' (Gem).");
+                        messages.add("Error: No item index provided. Use 'buy item 1' (Weapon), 'buy item 2' (Armor), 'buy item 3' (Gem), 'buy item 4' (Candy Bar), or 'buy item 5' (Gatorade).");
                     } else {
                         try {
                             int itemIndex = command.getItemId().intValue();
                             String purchasedItemName = buyUpgradeByIndex(session, itemIndex, currentShop);
-                            messages.add("Successfully upgraded to: " + purchasedItemName);
+                            if (itemIndex <= 3) {
+                                messages.add("Successfully upgraded to: " + purchasedItemName);
+                            } else {
+                                messages.add("Successfully purchased: " + purchasedItemName);
+                            }
                             
-                            // Refresh inventory to show new upgrades
+                            // Refresh inventory to show new upgrades/prices
                             storeItems = generateStoreInventory(session);
                         } catch (IllegalArgumentException e) {
                             messages.add("Error: " + e.getMessage());
                         }
                     }
                     break;
-                    
-                case SELL:
-                    messages.add("Selling is no longer available. You can only upgrade your equipment.");
-                    break;
+
                     
                 case DONE:
                     // Exit shop and transition to next phase
@@ -131,7 +134,7 @@ public class StoreService {
                 case UNKNOWN:
                     // Unrecognized command - show helpful error
                     throw new IllegalArgumentException(
-                        "Unrecognized command. Valid actions: 'list', 'buy item [0-2]', or 'done'");
+                        "Unrecognized command. Valid actions: 'buy item [1-5]' or 'done'");
                     
                 default:
                     break;
@@ -156,36 +159,57 @@ public class StoreService {
     }
     
     /**
-     * Generate store inventory items (Upgrades) based on player's current item levels
+     * Generate store inventory items (Upgrades and Healing) based on player's current state
      * 
      * @param session The game session
-     * @return List of ItemView representing available upgrades
+     * @return List of ItemView representing available upgrades and healing items
      */
     public List<SessionView.ItemView> generateStoreInventory(GameSession session) {
-        List<SessionView.ItemView> upgrades = new ArrayList<>();
+        List<SessionView.ItemView> items = new ArrayList<>();
         
         // Weapon Upgrade
         ItemAttributes weapon = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.WEAPON, session.getWeaponLevel() + 1);
-        upgrades.add(Mappers.toItemView(0L, "Upgrade: " + weapon.getName(), "WEAPON", weapon.getCost(), weapon.getDescription(), 1));
+        items.add(Mappers.toItemView(1L, "[1] Upgrade: " + weapon.getName(), "WEAPON", weapon.getCost(), weapon.getDescription(), 1));
         
         // Armor Upgrade
         ItemAttributes armor = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.ARMOR, session.getArmorLevel() + 1);
-        upgrades.add(Mappers.toItemView(1L, "Upgrade: " + armor.getName(), "ARMOR", armor.getCost(), armor.getDescription(), 1));
+        items.add(Mappers.toItemView(2L, "[2] Upgrade: " + armor.getName(), "ARMOR", armor.getCost(), armor.getDescription(), 1));
         
         // Gem Upgrade
         ItemAttributes gem = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.GEM, session.getGemLevel() + 1);
-        upgrades.add(Mappers.toItemView(2L, "Upgrade: " + gem.getName(), "GEM", gem.getCost(), gem.getDescription(), 1));
+        items.add(Mappers.toItemView(3L, "[3] Upgrade: " + gem.getName(), "GEM", gem.getCost(), gem.getDescription(), 1));
         
-        return upgrades;
+        // Full Heal - restores HP to max
+        int healCost = calculateHealingCost(session.getHealPurchaseCount() + 1);
+        items.add(Mappers.toItemView(4L, "[4] Candy Bar", "CONSUMABLE", healCost, 
+            "Completely restores your HP to maximum.", 1));
+        
+        // Full Stamina - restores stamina to max
+        int staminaCost = calculateHealingCost(session.getStaminaPurchaseCount() + 1);
+        items.add(Mappers.toItemView(5L, "[5] Gatorade", "CONSUMABLE", staminaCost, 
+            "Completely restores your stamina to maximum.", 1));
+        
+        return items;
     }
     
     /**
-     * Purchase an upgrade by index
+     * Calculate cost for healing items based on purchase count
+     * Uses same formula as equipment upgrades: 10 * level + (level^2 * 5)
+     * 
+     * @param purchaseNumber The nth purchase (1-based)
+     * @return Cost in coins
+     */
+    private int calculateHealingCost(int purchaseNumber) {
+        return 10 * purchaseNumber + (purchaseNumber * purchaseNumber * 5);
+    }
+    
+    /**
+     * Purchase an item by index
      * 
      * @param session The game session
-     * @param itemIndex Index of the item to upgrade (0=Weapon, 1=Armor, 2=Gem)
+     * @param itemIndex Index of the item (1=Weapon, 2=Armor, 3=Gem, 4=Candy Bar, 5=Gatorade)
      * @param currentShop Current shop event (for tracking purchases)
-     * @return Name of the new item
+     * @return Name of the purchased item
      */
     @Transactional
     public String buyUpgradeByIndex(GameSession session, int itemIndex, ShopEvent currentShop) {
@@ -193,7 +217,7 @@ public class StoreService {
         String newItemName = "";
         
         switch (itemIndex) {
-            case 0: // Weapon
+            case 1: // Weapon
                 ItemAttributes weapon = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.WEAPON, session.getWeaponLevel() + 1);
                 cost = weapon.getCost();
                 newItemName = weapon.getName();
@@ -203,7 +227,7 @@ public class StoreService {
                     throw new IllegalArgumentException("Not enough coins. Need " + cost);
                 }
                 break;
-            case 1: // Armor
+            case 2: // Armor
                 ItemAttributes armor = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.ARMOR, session.getArmorLevel() + 1);
                 cost = armor.getCost();
                 newItemName = armor.getName();
@@ -213,7 +237,7 @@ public class StoreService {
                     throw new IllegalArgumentException("Not enough coins. Need " + cost);
                 }
                 break;
-            case 2: // Gem
+            case 3: // Gem
                 ItemAttributes gem = ItemFactory.getItemAttributes(session.getBuildType(), ItemType.GEM, session.getGemLevel() + 1);
                 cost = gem.getCost();
                 newItemName = gem.getName();
@@ -223,15 +247,37 @@ public class StoreService {
                     throw new IllegalArgumentException("Not enough coins. Need " + cost);
                 }
                 break;
+            case 4: // Candy Bar (Full Heal)
+                cost = calculateHealingCost(session.getHealPurchaseCount() + 1);
+                newItemName = "Candy Bar";
+                if (session.getCoins() >= cost) {
+                    session.setCurrentHp(session.getMaxHp());
+                    session.setHealPurchaseCount(session.getHealPurchaseCount() + 1);
+                } else {
+                    throw new IllegalArgumentException("Not enough coins. Need " + cost);
+                }
+                break;
+            case 5: // Gatorade (Full Stamina)
+                cost = calculateHealingCost(session.getStaminaPurchaseCount() + 1);
+                newItemName = "Gatorade";
+                if (session.getCoins() >= cost) {
+                    session.setCurrentStamina(session.getMaxStamina());
+                    session.setStaminaPurchaseCount(session.getStaminaPurchaseCount() + 1);
+                } else {
+                    throw new IllegalArgumentException("Not enough coins. Need " + cost);
+                }
+                break;
             default:
-                throw new IllegalArgumentException("Invalid item index. Choose 0, 1, or 2.");
+                throw new IllegalArgumentException("Invalid item index. Choose 1-5.");
         }
         
         // Deduct coins
         session.setCoins(session.getCoins() - cost);
         
-        // Update stats based on new levels
-        session.updateStats();
+        // Update stats based on new levels (for equipment upgrades)
+        if (itemIndex <= 3) {
+            session.updateStats();
+        }
         
         // Update ShopEvent coins_spent
         currentShop.setCoinsSpent(currentShop.getCoinsSpent() + cost);

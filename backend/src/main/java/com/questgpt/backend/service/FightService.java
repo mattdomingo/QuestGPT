@@ -468,6 +468,10 @@ public class FightService {
             // Level up every N enemies (defined by ENEMIES_PER_LEVEL_UP constant)
             if (session.getEnemiesDefeated() % ENEMIES_PER_LEVEL_UP == 0) {
                 session.setLevel(session.getLevel() + 1);
+                // Recalculate max stats for new level and fully restore HP/Stamina
+                session.updateStats();
+                session.setCurrentHp(session.getMaxHp());
+                session.setCurrentStamina(session.getMaxStamina());
             }
         }
         
