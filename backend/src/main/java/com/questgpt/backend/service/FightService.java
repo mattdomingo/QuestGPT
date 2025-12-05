@@ -12,6 +12,7 @@ import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.entity.BattleEvent;
 import com.questgpt.backend.entity.Enemy;
 import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.entity.Position;
 import com.questgpt.backend.repository.BattleEventRepository;
 import com.questgpt.backend.repository.EnemyRepository;
 import com.questgpt.backend.repository.GameSessionRepository;
@@ -20,17 +21,25 @@ import com.questgpt.backend.util.Mappers;
 /**
  * FightService.java
  * 
- * Service layer for handling fight/battle workflows
+ * Service layer for handling fight/battle workflows with directional combat
  * Manages enemy spawning, battle processing, and battle event recording
  * 
- * Fight Mechanics:
+ * Enhanced Fight Mechanics:
  * - Player has three actions: ATTACK, DODGE, REST
- * - Enemy ALWAYS attacks every turn
+ * - Each ATTACK and DODGE action includes a direction (LEFT, CENTER, RIGHT)
+ * - Enemy randomly selects action (ATTACK or DODGE) and direction each turn
  * - Stamina management: Attack costs 10, Dodge costs 5, Rest recovers 20
- * - Player damage is base damage + weapon bonus
- * - Player HP is base HP + armor bonus
- * - Victory when enemy HP reaches 0
- * - Defeat when player HP reaches 0
+ * - Forced REST when stamina reaches 0
+ * 
+ * Directional Combat Rules:
+ * - Attack hits if: Player attacks position where enemy is located
+ * - Dodge succeeds if: Player dodges to different position than enemy's attack
+ * - Only DODGE changes combatant positions (Attack and Rest maintain position)
+ * - Both player and enemy start at CENTER position
+ * 
+ * Win Conditions:
+ * - Victory: Enemy HP reaches 0
+ * - Defeat: Player HP reaches 0
  */
 @Service
 public class FightService {
@@ -51,6 +60,12 @@ public class FightService {
     // Level progression constants
     private static final int ENEMIES_PER_LEVEL_UP = 3;
     
+    // Enemy action enum
+    private enum EnemyAction {
+        ATTACK,
+        DODGE
+    }
+    
     private final GameSessionRepository sessionRepo;
     private final EnemyRepository enemyRepo;
     private final BattleEventRepository battleRepo;
@@ -67,10 +82,10 @@ public class FightService {
     }
     
     /**
-     * Handle a fight action command from the player
+     * Handle a fight action command from the player with directional combat
      * 
      * @param token Session token for authentication
-     * @param command Fight command (ATTACK, DODGE, REST, or UNKNOWN)
+     * @param command Fight command (ATTACK, DODGE, REST with optional direction)
      * @return SessionView with updated game state
      * @throws IllegalArgumentException if session token is invalid or command is unrecognized
      */
@@ -85,7 +100,16 @@ public class FightService {
         // Handle unrecognized commands
         if (command.getAction() == FightCommand.FightAction.UNKNOWN) {
             throw new IllegalArgumentException(
-                "Unrecognized command. Valid actions: 'attack', 'dodge', or 'rest'");
+                "Unrecognized command. Valid actions: 'attack [direction]', 'dodge [direction]', or 'rest'");
+        }
+        
+        // Validate direction for ATTACK and DODGE
+        if ((command.getAction() == FightCommand.FightAction.ATTACK || 
+             command.getAction() == FightCommand.FightAction.DODGE) && 
+            command.getDirection() == null) {
+            throw new IllegalArgumentException(
+                "Direction required for " + command.getAction().name().toLowerCase() + 
+                ". Use: left, center, or right");
         }
         
         session.setCurrentPhase(GameSession.GamePhase.FIGHT);
@@ -96,8 +120,10 @@ public class FightService {
         int originalEnemyHp = currentEnemy.getHp();
         int originalPlayerHp = session.getCurrentHp();
         
-        // Process battle turn
-        List<String> turnMessages = processBattleTurn(session, currentEnemy, command, session.getDamage());
+        // Process battle turn with directional combat
+        List<String> turnMessages = processBattleTurnWithPositions(
+            session, currentEnemy, command, session.getDamage()
+        );
         
         // Build complete status messages
         List<String> messages = new ArrayList<>();
@@ -140,6 +166,9 @@ public class FightService {
         recordBattle(session, enemy, totalDamageDealt, totalDamageTaken, true);
         session.setCurrentPhase(GameSession.GamePhase.REWARD);
         
+        // Reset positions after battle
+        session.setPlayerPosition(Position.CENTER);
+        
         // Add victory messages
         messages.add("═════ VICTORY ═════");
         messages.add("You have defeated the " + enemy.getName() + "!");
@@ -164,6 +193,9 @@ public class FightService {
         messages.add("Your quest ends here.");
         session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
         
+        // Reset positions
+        session.setPlayerPosition(Position.CENTER);
+        
         // Clean up session data on defeat - delegated to SessionManagementService
         sessionManagementService.cleanupSession(session);
         
@@ -172,11 +204,16 @@ public class FightService {
     }
     
     /**
-     * Process a single turn of battle
-     * Player takes action, then enemy ALWAYS attacks
+     * Process a single turn of directional combat
      * 
-     * NOTE: This method could be refactored in the future to use a CombatState or BattleTurn
-     * object to encapsulate turn state, which would reduce parameter passing and improve testability.
+     * Rules:
+     * 1. Player executes action (Attack/Dodge/Rest) with direction
+     * 2. Enemy randomly chooses action (Attack/Dodge) and direction
+     * 3. Resolve outcomes based on positions:
+     *    - Attack hits if target is at attacked position
+     *    - Dodge moves to new position and evades attacks to other positions
+     *    - Rest doesn't change position
+     * 4. Only Dodge changes positions; Attack and Rest maintain current position
      * 
      * @param session The game session (modified in place)
      * @param enemy The current enemy (modified in place)
@@ -184,11 +221,20 @@ public class FightService {
      * @param playerDamage Player's actual damage (including equipment)
      * @return List of messages describing what happened this turn
      */
-    private List<String> processBattleTurn(GameSession session, Enemy enemy, 
-                                           FightCommand command, int playerDamage) {
+    private List<String> processBattleTurnWithPositions(GameSession session, Enemy enemy, 
+                                                         FightCommand command, int playerDamage) {
         List<String> messages = new ArrayList<>();
         
-        boolean playerDodged = false;
+        // Get current positions
+        Position playerPos = session.getPlayerPosition();
+        Position enemyPos = enemy.getEnemyPosition();
+        
+        // Enemy: Randomly choose action and direction
+        EnemyAction enemyAction = Math.random() < 0.5 ? EnemyAction.ATTACK : EnemyAction.DODGE;
+        Position enemyTargetPos = Position.random();
+        
+        boolean playerHitEnemy = false;
+        boolean enemyHitPlayer = false;
         
         // Execute player action
         switch (command.getAction()) {
@@ -197,12 +243,26 @@ public class FightService {
                 if (session.getCurrentStamina() < ATTACK_STAMINA_COST) {
                     performForcedRest(session, messages);
                 } else {
-                    // Player attacks
-                    enemy.setHp(enemy.getHp() - playerDamage);
                     session.setCurrentStamina(session.getCurrentStamina() - ATTACK_STAMINA_COST);
+                    Position attackDir = command.getDirection();
                     
-                    messages.add("═════ You strike the " + enemy.getName() + "! ═════");
-                    messages.add("    → " + playerDamage + " damage dealt -" + ATTACK_STAMINA_COST + " stamina");
+                    messages.add("═════ You strike " + attackDir.name() + "! ═════");
+                    
+                    // Check if attack hits (player attacks where enemy is)
+                    if (attackDir == enemyPos && enemyAction != EnemyAction.DODGE) {
+                        // Hit! Enemy is at that position and not dodging away
+                        enemy.setHp(enemy.getHp() - playerDamage);
+                        playerHitEnemy = true;
+                        messages.add("     Direct hit! → " + playerDamage + " damage dealt");
+                    } else if (attackDir == enemyPos && enemyAction == EnemyAction.DODGE) {
+                        // Enemy dodges away from this position
+                        messages.add("     The " + enemy.getName() + " evades!");
+                    } else {
+                        // Missed - enemy not at that position
+                        messages.add("     Missed! Enemy was at " + enemyPos.name());
+                    }
+                    messages.add("    -" + ATTACK_STAMINA_COST + " stamina");
+                    // Player stays in current position
                 }
                 break;
                 
@@ -211,10 +271,14 @@ public class FightService {
                 if (session.getCurrentStamina() < DODGE_STAMINA_COST) {
                     performForcedRest(session, messages);
                 } else {
-                    // Player dodges
-                    playerDodged = true;
                     session.setCurrentStamina(session.getCurrentStamina() - DODGE_STAMINA_COST);
-                    messages.add("═════ You brace yourself to evade... ═════");
+                    Position dodgeDir = command.getDirection();
+                    
+                    // Player moves to new position
+                    session.setPlayerPosition(dodgeDir);
+                    playerPos = dodgeDir;
+                    
+                    messages.add("═════ You dodge to " + dodgeDir.name() + "! ═════");
                     messages.add("    -" + DODGE_STAMINA_COST + " stamina");
                 }
                 break;
@@ -233,6 +297,7 @@ public class FightService {
                 
                 messages.add("═════ You catch your breath... ═════");
                 messages.add("    +" + staminaRecovered + " stamina recovered");
+                // Player stays in current position
                 break;
                 
             default:
@@ -240,19 +305,38 @@ public class FightService {
                 throw new IllegalStateException("Invalid action reached battle turn: " + command.getAction());
         }
         
-        // Enemy ALWAYS attacks (if still alive)
+        // Execute enemy action
         if (enemy.getHp() > 0) {
             int enemyDamage = enemy.getDamage();
             
-            if (playerDodged) {
-                messages.add("═════ The " + enemy.getName() + " lunges at you! ═════");
-                messages.add("    ✓ Evaded! No damage taken");
-            } else {
-                session.setCurrentHp(session.getCurrentHp() - enemyDamage);
-                messages.add("═════ The " + enemy.getName() + " strikes back! ═════");
-                messages.add("    → " + enemyDamage + " damage received");
+            if (enemyAction == EnemyAction.ATTACK) {
+                messages.add("═════ The " + enemy.getName() + " attacks " + enemyTargetPos.name() + "! ═════");
+                
+                // Check if enemy's attack hits player
+                if (enemyTargetPos == playerPos) {
+                    // Hit! Player is at that position
+                    session.setCurrentHp(session.getCurrentHp() - enemyDamage);
+                    enemyHitPlayer = true;
+                    messages.add("     " + enemyDamage + " damage received!");
+                } else {
+                    // Missed
+                    messages.add("     You were at " + playerPos.name() + " - No damage!");
+                }
+                // Enemy stays in current position
+                
+            } else { // EnemyAction.DODGE
+                // Enemy dodges to new position
+                enemy.setEnemyPosition(enemyTargetPos);
+                enemyPos = enemyTargetPos;
+                
+                messages.add("═════ The " + enemy.getName() + " dodges to " + enemyTargetPos.name() + "! ═════");
             }
         }
+        
+        // Show current positions
+        messages.add("");
+        messages.add("Positions - You: " + session.getPlayerPosition().name() + " | " + 
+                    enemy.getName() + ": " + enemy.getEnemyPosition().name());
         
         // Ensure HP doesn't go below 0
         if (session.getCurrentHp() < 0) {
@@ -287,8 +371,14 @@ public class FightService {
         
         Enemy currentEnemy = getOrSpawnEnemy(session);
         
+        // Reset positions to CENTER at start of new fight
+        session.setPlayerPosition(Position.CENTER);
+        currentEnemy.setEnemyPosition(Position.CENTER);
+        
         List<String> messages = new ArrayList<>();
         messages.add("═════ A " + currentEnemy.getName() + " blocks your path! ═════");
+        messages.add("Both combatants take CENTER position!");
+        messages.add("");
         messages.addAll(buildFightStatusMessages(session, currentEnemy));
         messages.addAll(buildActionMenu());
         
@@ -316,6 +406,7 @@ public class FightService {
         
         // Note: Stamina and Speed fields removed from Enemy entity as they were unused
         Enemy enemy = new Enemy(enemyName, enemyHp, enemyDamage, coinReward, session);
+        enemy.setEnemyPosition(Position.CENTER); // Start at center
         
         return enemyRepo.save(enemy);
     }
@@ -405,6 +496,8 @@ public class FightService {
         String healthBar = buildHealthBar(enemyHp, enemyMaxHp, 20);
         
         status.add(enemy.getName().toUpperCase() + ": " + enemyHp + " HP " + healthBar);
+        status.add("Position - You: " + session.getPlayerPosition().name() + " | " + 
+                  enemy.getName() + ": " + enemy.getEnemyPosition().name());
         return status;
     }
     
@@ -441,10 +534,12 @@ public class FightService {
     private List<String> buildActionMenu() {
         List<String> menu = new ArrayList<>();
         
-        menu.add("══════ ACTIONS ══════");
-        menu.add("  attack  │  Strike your enemy  (-" + ATTACK_STAMINA_COST + " stamina)");
-        menu.add("  dodge   │  Evade next attack  (-" + DODGE_STAMINA_COST + " stamina)");
-        menu.add("  rest    │  Recover stamina    (+" + REST_STAMINA_GAIN + " stamina)");
+        menu.add("═════ ACTIONS ═════");
+        menu.add("  attack [left|center|right]  │  Strike a position  (-" + ATTACK_STAMINA_COST + " stamina)");
+        menu.add("  dodge [left|center|right]   │  Move & evade       (-" + DODGE_STAMINA_COST + " stamina)");
+        menu.add("  rest                         │  Recover stamina    (+" + REST_STAMINA_GAIN + " stamina)");
+        menu.add("");
+        menu.add("Examples: 'attack left', 'dodge center', 'rest'");
         
         return menu;
     }

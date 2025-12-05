@@ -3,6 +3,7 @@
  * 
  * Central orchestrator for all game action processing.
  * Routes parsed actions to appropriate service handlers based on intent.
+ * Enhanced with directional combat parsing for LEFT, CENTER, RIGHT positioning.
  * 
  * Primary Purpose:
  * - Receive parsed action intents from controller
@@ -33,6 +34,7 @@ import com.questgpt.backend.dto.FightCommand;
 import com.questgpt.backend.dto.SessionView;
 import com.questgpt.backend.dto.StoreCommand;
 import com.questgpt.backend.entity.GameSession;
+import com.questgpt.backend.entity.Position;
 import com.questgpt.backend.repository.GameSessionRepository;
 import com.questgpt.backend.util.ActionParser;
 import com.questgpt.backend.util.ActionParser.ParsedAction;
@@ -213,23 +215,53 @@ public class ActionCoordinatorService {
     private FightCommand parseFightCommand(String input) {
         String normalized = input.toLowerCase().trim();
         
+        // Extract direction from input
+        Position direction = extractDirection(normalized);
+        
         // Check for ATTACK action - must use explicit attack keywords
         if (normalized.matches(".*(attack|fight|hit|strike|slash|swing|punch|kick).*")) {
-            return new FightCommand(FightCommand.FightAction.ATTACK, null);
+            return new FightCommand(FightCommand.FightAction.ATTACK, direction);
         }
         
         // Check for DODGE action
         if (normalized.matches(".*(dodge|evade|avoid|duck|sidestep).*")) {
-            return new FightCommand(FightCommand.FightAction.DODGE, null);
+            return new FightCommand(FightCommand.FightAction.DODGE, direction);
         }
         
-        // Check for REST action
+        // Check for REST action (no direction needed)
         if (normalized.matches(".*(rest|heal|recover|wait|catch breath|breather).*")) {
             return new FightCommand(FightCommand.FightAction.REST, null);
         }
         
         // Unrecognized command - return UNKNOWN
         return new FightCommand(FightCommand.FightAction.UNKNOWN, null);
+    }
+    
+    /**
+     * Extract direction (LEFT, CENTER, RIGHT) from user input
+     * Returns null if no direction found (will be handled by FightService validation)
+     */
+    private Position extractDirection(String input) {
+        String normalized = input.toLowerCase().trim();
+        
+        // Check for LEFT
+        if (normalized.contains("left") || normalized.contains("l")) {
+            return Position.LEFT;
+        }
+        
+        // Check for RIGHT
+        if (normalized.contains("right") || normalized.contains("r")) {
+            return Position.RIGHT;
+        }
+        
+        // Check for CENTER (or variations)
+        if (normalized.contains("center") || normalized.contains("centre") || 
+            normalized.contains("middle") || normalized.contains("c")) {
+            return Position.CENTER;
+        }
+        
+        // No direction found
+        return null;
     }
     
     /**

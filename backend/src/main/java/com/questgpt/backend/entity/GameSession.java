@@ -3,18 +3,20 @@
  * 
  * JPA Entity representing the game_sessions table in the database.
  * This entity stores complete game state for each player session,
- * including stats, progress, and session management data.
+ * including stats, progress, session management data, and combat position.
  * 
  * Primary Purpose:
  * - Track individual player game sessions
  * - Store player stats and progress
  * - Enable session-based authentication via unique tokens
  * - Support game state persistence and recovery
+ * - Track player position in directional combat
  * 
  * Database Schema:
  * - id: Auto-incrementing primary key (internal use)
  * - session_token: Unique random token (external API identifier)
- * - Player stats: HP, damage, speed, coins
+ * - Player stats: HP, damage,coins, stamina
+ * - Combat: player_position (LEFT, CENTER, RIGHT)
  * - Game progress: phase, level, enemies defeated
  * - Session lifecycle: created, last active, expires timestamps
  */
@@ -84,6 +86,11 @@ public class GameSession {
     @Column(nullable = false)
     private Integer coins = 0;
 
+    // Combat Position
+    @Enumerated(EnumType.STRING)
+    @Column(name = "player_position", length = 10)
+    private Position playerPosition = Position.CENTER;
+
     // Item Levels
     @Column(name = "weapon_level", nullable = false)
     private Integer weaponLevel = 1;
@@ -125,6 +132,11 @@ public class GameSession {
         // Initialize stats based on build type if not already set
         if (currentHp == null && buildType != null) {
             initializeStats(buildType);
+        }
+        
+        // Initialize player position to CENTER
+        if (playerPosition == null) {
+            playerPosition = Position.CENTER;
         }
     }
     
@@ -314,6 +326,14 @@ public class GameSession {
         this.maxStamina = maxStamina;
     }
     
+    public Position getPlayerPosition() {
+        return playerPosition;
+    }
+    
+    public void setPlayerPosition(Position playerPosition) {
+        this.playerPosition = playerPosition;
+    }
+    
     public Integer getCoins() {
         return coins;
     }
@@ -394,4 +414,3 @@ public class GameSession {
         this.gemLevel = gemLevel;
     }
 }
-
