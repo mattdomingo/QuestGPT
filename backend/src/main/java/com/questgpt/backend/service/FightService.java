@@ -56,10 +56,13 @@ public class FightService {
     // Player stamina costs
     private static final int ATTACK_STAMINA_COST = 10;
     private static final int DODGE_STAMINA_COST = 10;
-    private static final int REST_STAMINA_GAIN = 30;
+    // Dynamic recovery baselines (final gain is scaled per level via max stats)
+    private static final int MIN_REST_STAMINA_GAIN = 30;
+    private static final double REST_STAMINA_PERCENT = 0.25; // 25% of max stamina
     
     // Dodge mechanics
-    private static final int DODGE_HEAL_AMOUNT = 15;
+    private static final int MIN_DODGE_HEAL_AMOUNT = 15;     // minimum heal on success
+    private static final double DODGE_HEAL_PERCENT = 0.10;   // 10% of max HP
     private static final double DODGE_FAIL_DAMAGE_REDUCTION = 0.5;
     
     // Dodge success rates by build
@@ -276,8 +279,12 @@ public class FightService {
             messages.add("     -" + DODGE_STAMINA_COST + " stamina");
             
             if (dodgeSuccess) {
-                // Successful dodge: heal HP, avoid enemy damage this turn
-                int healAmount = Math.min(DODGE_HEAL_AMOUNT, session.getMaxHp() - session.getCurrentHp());
+                // Successful dodge: heal HP scaled by level (percent of max HP, min floor), avoid enemy damage
+                int scaledHeal = (int) Math.ceil(session.getMaxHp() * DODGE_HEAL_PERCENT);
+                int healAmount = Math.min(
+                    Math.max(MIN_DODGE_HEAL_AMOUNT, scaledHeal),
+                    session.getMaxHp() - session.getCurrentHp()
+                );
                 session.setCurrentHp(session.getCurrentHp() + healAmount);
                 messages.add("     Success! You recover " + healAmount + " HP");
                 
@@ -300,11 +307,10 @@ public class FightService {
             }
         }
         else if (playerAction == FightAction.REST) {
-            // Rest recovers stamina but enemy gets free attack
-            int staminaRecovered = Math.min(
-                REST_STAMINA_GAIN, 
-                session.getMaxStamina() - session.getCurrentStamina()
-            );
+            // Rest recovers stamina scaled by level (percent of max stamina, min floor); enemy gets free attack
+            int scaledRestGain = (int) Math.ceil(session.getMaxStamina() * REST_STAMINA_PERCENT);
+            int restGain = Math.max(MIN_REST_STAMINA_GAIN, scaledRestGain);
+            int staminaRecovered = Math.min(restGain, session.getMaxStamina() - session.getCurrentStamina());
             session.setCurrentStamina(session.getCurrentStamina() + staminaRecovered);
             
             messages.add("═════ You rest to catch your breath... ═════");
@@ -575,9 +581,9 @@ public class FightService {
         List<String> menu = new ArrayList<>();
         
         menu.add("═════ ACTIONS ═════");
-        menu.add("  ATTACK              │                (-" + ATTACK_STAMINA_COST + " stamina)");
-        menu.add("  DODGE [left/right]  │  Heal " + DODGE_HEAL_AMOUNT + " HP on success     (-" + DODGE_STAMINA_COST + " stamina)");
-        menu.add("  REST                │  Recover stamina          (+" + REST_STAMINA_GAIN + " stamina, enemy attacks)");
+        menu.add("  ATTACK              │  Always hits                (-" + ATTACK_STAMINA_COST + " stamina)");
+        menu.add("  DODGE [left/right]  │  Heals ~10% max HP (min 15) (-" + DODGE_STAMINA_COST + " stamina)");
+        menu.add("  REST                │  Recover ~25% max stamina   (min 30, enemy attacks)");
         
         return menu;
     }

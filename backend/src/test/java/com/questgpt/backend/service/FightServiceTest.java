@@ -70,8 +70,8 @@ class FightServiceTest {
         assertNotNull(enemy);
         assertNotNull(enemy.getId());
         assertEquals("Level 1 Monster", enemy.getName());
-        assertEquals(60, enemy.getHp()); // 50 + (1 * 10)
-        assertEquals(12, enemy.getDamage()); // 10 + (1 * 2)
+        assertEquals(85, enemy.getHp());    // 70 + (1 * 15)
+        assertEquals(17, enemy.getDamage()); // 14 + (1 * 3)
         assertEquals(25, enemy.getCoins()); // 20 + (1 * 5)
     }
 
@@ -86,8 +86,8 @@ class FightServiceTest {
 
         // Verify enemy stats scale with player level
         assertEquals("Level 5 Monster", enemy.getName());
-        assertEquals(100, enemy.getHp()); // 50 + (5 * 10)
-        assertEquals(20, enemy.getDamage()); // 10 + (5 * 2)
+        assertEquals(145, enemy.getHp());   // 70 + (5 * 15)
+        assertEquals(29, enemy.getDamage()); // 14 + (5 * 3)
         assertEquals(45, enemy.getCoins()); // 20 + (5 * 5)
     }
 
