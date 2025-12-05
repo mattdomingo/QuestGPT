@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -16,6 +18,10 @@ import jakarta.persistence.Table;
  * Represents one row in enemies table
  * Persisting enemy data
  * Keeps track of enemy types in the game (per session)
+ * 
+ * Enhanced with directional combat mechanics:
+ * - Enemy position (LEFT, CENTER, RIGHT) for positional combat
+ * - Enemy randomly selects actions (ATTACK or DODGE) and directions
  * 
  * Note: Stamina and Speed fields were removed as they were not used in combat mechanics.
  * - Stamina: Enemies always attack regardless of stamina
@@ -50,6 +56,11 @@ public class Enemy {
     //how many coins the enemy gives when defeated
     @Column(nullable = false)
     private Integer coins;
+    
+    // Combat Position (for directional combat)
+    @Enumerated(EnumType.STRING)
+    @Column(name = "enemy_position", length = 10)
+    private Position enemyPosition = Position.CENTER;
 
     //foreign key to GameSession
     @JsonIgnore
@@ -66,6 +77,7 @@ public class Enemy {
         this.damage = damage;
         this.coins = coins;
         this.gameSession = gameSession;
+        this.enemyPosition = Position.CENTER;
     }
 
     //getters and setters
@@ -102,6 +114,13 @@ public class Enemy {
     }
     public void setCoins(Integer coins) {
         this.coins = coins;
+    }
+    
+    public Position getEnemyPosition() {
+        return enemyPosition;
+    }
+    public void setEnemyPosition(Position enemyPosition) {
+        this.enemyPosition = enemyPosition;
     }
 
     public GameSession getGameSession() {
