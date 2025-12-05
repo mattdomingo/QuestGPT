@@ -97,7 +97,7 @@ const getPromptForPhase = (phase) => {
   const prompts = {
     WELCOME: 'What do you do?',
     SHOP: 'Enter: buy [item] or done',
-    FIGHT: 'Enter: attack, dodge, rest, or run',
+    FIGHT: 'Enter: attack, dodge [left/right], rest',
     STORY: 'What do you do next?',
     GAME_OVER: 'Game Over'
   };

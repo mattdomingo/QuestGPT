@@ -22,21 +22,29 @@ import com.questgpt.backend.util.Mappers;
 /**
  * FightService.java
  * 
- * Service layer for handling fight/battle workflows with directional combat
+ * Service layer for handling fight/battle workflows
  * Manages enemy spawning, battle processing, and battle event recording
  * 
- * Enhanced Fight Mechanics:
- * - Player has three actions: ATTACK, DODGE, REST
- * - Each ATTACK and DODGE action includes a direction (LEFT, CENTER, RIGHT)
- * - Enemy randomly selects action (ATTACK or DODGE) and direction each turn
- * - Stamina management: Attack costs 10, Dodge costs 5, Rest recovers 20
- * - Forced REST when stamina reaches 0
+ * Combat Mechanics:
+ * - Player has three actions: ATTACK, DODGE (left/right), REST
+ * - ATTACK: Always hits, costs 10 stamina, deals player damage
+ * - DODGE: Costs 10 stamina, success chance based on build type
+ *   - Success: Avoid enemy damage + heal 15 HP
+ *   - Fail: Take 50% enemy damage, no heal
+ *   - Direction (left/right) is flavor only
+ * - REST: Free stamina recovery (30), but enemy gets free attack if able
  * 
- * Directional Combat Rules:
- * - Attack hits if: Player attacks position where enemy is located
- * - Dodge succeeds if: Player dodges to different position than enemy's attack
- * - Only DODGE changes combatant positions (Attack and Rest maintain position)
- * - Both player and enemy start at CENTER position
+ * Dodge Success Rates by Build:
+ * - Heavy: 30%
+ * - Balanced: 50%
+ * - Light: 70%
+ * 
+ * Enemy Behavior:
+ * - Stamina scales with level: 50 + (10 * level)
+ * - Attack costs 8 stamina
+ * - Rest recovers 20 stamina
+ * - AI: Attack when stamina >= 8, 50% chance to rest when below 20
+ * - Cannot attack during player REST if out of stamina
  * 
  * Win Conditions:
  * - Victory: Enemy HP reaches 0
@@ -45,10 +53,24 @@ import com.questgpt.backend.util.Mappers;
 @Service
 public class FightService {
     
-    // Stamina costs
+    // Player stamina costs
     private static final int ATTACK_STAMINA_COST = 10;
-    private static final int DODGE_STAMINA_COST = 5;
-    private static final int REST_STAMINA_GAIN = 20;
+    private static final int DODGE_STAMINA_COST = 10;
+    private static final int REST_STAMINA_GAIN = 30;
+    
+    // Dodge mechanics
+    private static final int DODGE_HEAL_AMOUNT = 15;
+    private static final double DODGE_FAIL_DAMAGE_REDUCTION = 0.5;
+    
+    // Dodge success rates by build
+    private static final double DODGE_CHANCE_HEAVY = 0.30;
+    private static final double DODGE_CHANCE_BALANCED = 0.50;
+    private static final double DODGE_CHANCE_LIGHT = 0.70;
+    
+    // Enemy stamina costs
+    private static final int ENEMY_ATTACK_STAMINA_COST = 8;
+    private static final int ENEMY_REST_STAMINA_GAIN = 20;
+    private static final int ENEMY_LOW_STAMINA_THRESHOLD = 20;
     
     // Enemy stat scaling constants
     private static final int ENEMY_BASE_HP = 50;
@@ -57,6 +79,8 @@ public class FightService {
     private static final int ENEMY_DAMAGE_PER_LEVEL = 2;
     private static final int ENEMY_BASE_COINS = 20;
     private static final int ENEMY_COINS_PER_LEVEL = 5;
+    private static final int ENEMY_BASE_STAMINA = 50;
+    private static final int ENEMY_STAMINA_PER_LEVEL = 10;
     
     // Level progression constants
     private static final int ENEMIES_PER_LEVEL_UP = 3;
@@ -64,7 +88,7 @@ public class FightService {
     // Enemy action enum
     private enum EnemyAction {
         ATTACK,
-        DODGE
+        REST
     }
     
     private final GameSessionRepository sessionRepo;
@@ -101,16 +125,14 @@ public class FightService {
         // Handle unrecognized commands
         if (command.getAction() == FightCommand.FightAction.UNKNOWN) {
             throw new IllegalArgumentException(
-                "Unrecognized command. Valid actions: 'attack [direction]', 'dodge [direction]', or 'rest'");
+                "Unrecognized command. Valid actions: 'attack', 'dodge left/right', or 'rest'");
         }
         
-        // Validate direction for ATTACK and DODGE
-        if ((command.getAction() == FightCommand.FightAction.ATTACK || 
-             command.getAction() == FightCommand.FightAction.DODGE) && 
+        // Validate direction for DODGE only (direction is flavor)
+        if (command.getAction() == FightCommand.FightAction.DODGE && 
             command.getDirection() == null) {
             throw new IllegalArgumentException(
-                "Direction required for " + command.getAction().name().toLowerCase() + 
-                ". Use: left, center, or right");
+                "Direction required for dodge. Use: 'dodge left' or 'dodge right'");
         }
         
         session.setCurrentPhase(GameSession.GamePhase.FIGHT);
@@ -121,8 +143,8 @@ public class FightService {
         int originalEnemyHp = currentEnemy.getHp();
         int originalPlayerHp = session.getCurrentHp();
         
-        // Process battle turn with directional combat
-        List<String> turnMessages = processBattleTurnWithPositions(
+        // Process battle turn with simplified combat mechanics
+        List<String> turnMessages = processBattleTurn(
             session, currentEnemy, command, session.getDamage()
         );
         
@@ -166,9 +188,6 @@ public class FightService {
         recordBattle(session, enemy, totalDamageDealt, totalDamageTaken, true);
         session.setCurrentPhase(GameSession.GamePhase.REWARD);
         
-        // Reset positions after battle
-        session.setPlayerPosition(Position.CENTER);
-        
         // Add victory messages
         messages.add("═════ VICTORY ═════");
         messages.add("You have defeated the " + enemy.getName() + "!");
@@ -193,9 +212,6 @@ public class FightService {
         messages.add("Your quest ends here.");
         session.setCurrentPhase(GameSession.GamePhase.GAME_OVER);
         
-        // Reset positions
-        session.setPlayerPosition(Position.CENTER);
-        
         // Clean up session data on defeat - delegated to SessionManagementService
         sessionManagementService.cleanupSession(session);
         
@@ -204,17 +220,14 @@ public class FightService {
     }
     
     /**
-     * Process a single turn of directional combat
+     * Process a single turn of combat
      * 
      * Rules:
-     * 1. Both player and enemy declare actions at the same time
-     * 2. Actions resolve simultaneously based on STARTING positions:
-     *    - Attacks check if target was at attacked position at START of turn
-     *    - Dodges move to new position and evade incoming attacks
-     *    - If you attack where enemy dodges TO, you hit them there
-     *    - If you attack where enemy started and they dodge away, you miss
-     * 3. Position changes apply AFTER damage resolution
-     * 4. Enemy cannot dodge to their current position (must move to different position)
+     * 1. Player action resolves first
+     * 2. If enemy is still alive, enemy responds
+     * 3. ATTACK always hits, costs stamina
+     * 4. DODGE has build-based success chance, heals on success, 50% damage on fail
+     * 5. REST gives free stamina but enemy attacks if able
      * 
      * @param session The game session (modified in place)
      * @param enemy The current enemy (modified in place)
@@ -222,153 +235,101 @@ public class FightService {
      * @param playerDamage Player's actual damage (including equipment)
      * @return List of messages describing what happened this turn
      */
-    private List<String> processBattleTurnWithPositions(GameSession session, Enemy enemy, 
-                                                         FightCommand command, int playerDamage) {
+    private List<String> processBattleTurn(GameSession session, Enemy enemy, 
+                                           FightCommand command, int playerDamage) {
         List<String> messages = new ArrayList<>();
         
-        // Get current positions
-        Position startPlayerPos = session.getPlayerPosition();
-        Position startEnemyPos = enemy.getEnemyPosition();
-        
-        // Enemy: Randomly choose action and direction
-        EnemyAction enemyAction = Math.random() < 0.5 ? EnemyAction.ATTACK : EnemyAction.DODGE;
-        Position enemyTargetPos;
-        
-        // Ensure enemy doesn't dodge to same position
-        if (enemyAction == EnemyAction.DODGE) {
-            // Get list of valid dodge positions (not current position)
-            List<Position> validDodgePositions = new ArrayList<>();
-            for (Position pos : Position.values()) {
-                if (pos != startEnemyPos) {
-                    validDodgePositions.add(pos);
-                }
-            }
-            // Randomly select from valid positions
-            enemyTargetPos = validDodgePositions.get((int)(Math.random() * validDodgePositions.size()));
-        } else {
-            // For attacks, any direction is valid
-            enemyTargetPos = Position.random();
-        }
-        
-        // Calculate NEW positions (where each combatant will be after actions)
-        Position newPlayerPos = startPlayerPos;  // Default: stay in place
-        Position newEnemyPos = startEnemyPos;    // Default: stay in place
-        
-        boolean playerHitEnemy = false;
-        boolean enemyHitPlayer = false;
-        
-         // Execute player action
+        // Get player action
         FightAction playerAction = command.getAction();
-        Position playerTargetPos = command.getDirection();
+        Position dodgeDirection = command.getDirection();
         
         // Check player stamina and adjust action if needed
         if (playerAction == FightAction.ATTACK && session.getCurrentStamina() < ATTACK_STAMINA_COST) {
+            messages.add("═════ Not enough stamina to attack! Forced to rest... ═════");
             playerAction = FightAction.REST;
-            playerTargetPos = startPlayerPos;
         } else if (playerAction == FightAction.DODGE && session.getCurrentStamina() < DODGE_STAMINA_COST) {
+            messages.add("═════ Not enough stamina to dodge! Forced to rest... ═════");
             playerAction = FightAction.REST;
-            playerTargetPos = startPlayerPos;
         }
         
-        // Calculate where player will end up
-        if (playerAction == FightAction.DODGE) {
-            newPlayerPos = playerTargetPos;
-        }
+        // Determine enemy action based on stamina
+        EnemyAction enemyAction = determineEnemyAction(enemy);
+        int enemyDamage = enemy.getDamage();
         
-        // Calculate where enemy will end up
-        if (enemyAction == EnemyAction.DODGE) {
-            newEnemyPos = enemyTargetPos;
-        }
-        
-        
-        // PLAYER ATTACKS ENEMY
+        // === PLAYER ACTION PHASE ===
         if (playerAction == FightAction.ATTACK) {
+            // Attack always hits
             session.setCurrentStamina(session.getCurrentStamina() - ATTACK_STAMINA_COST);
-            messages.add("═════ You strike " + playerTargetPos.name() + "! ═════");
-            
-            // Hit if: attack targets where enemy ENDS UP after their action
-            if (playerTargetPos == newEnemyPos) {
-                // Direct hit, You attacked where they are/will be
-                enemy.setHp(enemy.getHp() - playerDamage);
-                playerHitEnemy = true;
-                messages.add("     Direct hit! → " + playerDamage + " damage dealt");
-            } else {
-                // Miss - they're not at that position after their action
-                if (enemyAction == EnemyAction.DODGE && playerTargetPos == startEnemyPos) {
-                    messages.add("     The " + enemy.getName() + " evades!");
-                } else {
-                    messages.add("     Missed!");
-                }
-            }
-            messages.add("    -" + ATTACK_STAMINA_COST + " stamina");
+            enemy.setHp(enemy.getHp() - playerDamage);
+            messages.add("═════ You attack! ═════");
+            messages.add("     Direct hit! → " + playerDamage + " damage dealt");
+            //messages.add("     -" + ATTACK_STAMINA_COST + " stamina");
         }
-        
-        // PLAYER DODGES
         else if (playerAction == FightAction.DODGE) {
+            // Dodge costs stamina and has build-based success chance
             session.setCurrentStamina(session.getCurrentStamina() - DODGE_STAMINA_COST);
-            messages.add("═════ You dodge to " + playerTargetPos.name() + "! ═════");
-            messages.add("    -" + DODGE_STAMINA_COST + " stamina");
-        }
-        
-        // PLAYER RESTS
-        else if (playerAction == FightAction.REST) {
-            int staminaRecovered = Math.min(
-                session.getCurrentStamina() + REST_STAMINA_GAIN, 
-                session.getMaxStamina()
-            ) - session.getCurrentStamina();
+            double dodgeChance = getDodgeChance(session.getBuildType());
+            boolean dodgeSuccess = Math.random() < dodgeChance;
             
-            session.setCurrentStamina(
-                Math.min(session.getCurrentStamina() + REST_STAMINA_GAIN, 
-                       session.getMaxStamina())
-            );
+            String directionText = dodgeDirection != null ? dodgeDirection.name().toLowerCase() : "aside";
+            messages.add("═════ You dodge to the " + directionText + "! ═════");
+            messages.add("     -" + DODGE_STAMINA_COST + " stamina");
             
-            if (session.getCurrentStamina() == 0) {
-                messages.add("═════ No stamina! Forced to rest... ═════");
-            } else {
-                messages.add("═════ You have to catch your breath... ═════");
-            }
-            messages.add("    +" + staminaRecovered + " stamina recovered");
-        }
-        
-        // Execute enemy action
-        if (enemy.getHp() > 0) {
-            int enemyDamage = enemy.getDamage();
-            
-            // ENEMY ATTACKS PLAYER
-            if (enemyAction == EnemyAction.ATTACK) {
-                messages.add("═════ The " + enemy.getName() + " attacks " + enemyTargetPos.name() + "! ═════");
+            if (dodgeSuccess) {
+                // Successful dodge: heal HP, avoid enemy damage this turn
+                int healAmount = Math.min(DODGE_HEAL_AMOUNT, session.getMaxHp() - session.getCurrentHp());
+                session.setCurrentHp(session.getCurrentHp() + healAmount);
+                messages.add("     Success! You recover " + healAmount + " HP");
                 
-                // Hit if: attack targets where player ENDS UP after their action
-                if (enemyTargetPos == newPlayerPos) {
-                    // Hit! Enemy attacked where you are/will be
-                    session.setCurrentHp(session.getCurrentHp() - enemyDamage);
-                    enemyHitPlayer = true;
-                    messages.add("     " + enemyDamage + " damage received!");
-                } else {
-                    // Missed
-                    if (playerAction == FightAction.DODGE && enemyTargetPos == startPlayerPos) {
-                        messages.add("     You evade!");
-                    } else {
-                        messages.add("     Missed!");
+                // Enemy still acts but their attack will miss
+                if (enemy.getHp() > 0) {
+                    executeEnemyAction(enemy, enemyAction, messages, false, 0);
+                }
+            } else {
+                // Failed dodge: take reduced damage, no heal
+                messages.add("     Failed dodge!");
+                
+                // Enemy attacks with reduced damage if able
+                if (enemy.getHp() > 0) {
+                    int reducedDamage = (int)(enemyDamage * DODGE_FAIL_DAMAGE_REDUCTION);
+                    executeEnemyAction(enemy, enemyAction, messages, true, reducedDamage);
+                    if (enemyAction == EnemyAction.ATTACK && enemy.getCurrentStamina() >= ENEMY_ATTACK_STAMINA_COST) {
+                        session.setCurrentHp(session.getCurrentHp() - reducedDamage);
                     }
                 }
             }
+        }
+        else if (playerAction == FightAction.REST) {
+            // Rest recovers stamina but enemy gets free attack
+            int staminaRecovered = Math.min(
+                REST_STAMINA_GAIN, 
+                session.getMaxStamina() - session.getCurrentStamina()
+            );
+            session.setCurrentStamina(session.getCurrentStamina() + staminaRecovered);
             
-            // ENEMY DODGES
-            else { // EnemyAction.DODGE
-                messages.add("═════ The " + enemy.getName() + " dodges to " + enemyTargetPos.name() + "! ═════");
+            messages.add("═════ You rest to catch your breath... ═════");
+            messages.add("     +" + staminaRecovered + " stamina recovered");
+            
+            // Enemy gets free attack (if they have stamina)
+            if (enemy.getHp() > 0) {
+                if (enemy.getCurrentStamina() >= ENEMY_ATTACK_STAMINA_COST) {
+                    // Force enemy to attack during player rest
+                    executeEnemyAction(enemy, EnemyAction.ATTACK, messages, true, enemyDamage);
+                    session.setCurrentHp(session.getCurrentHp() - enemyDamage);
+                } else {
+                    // Enemy also has to rest
+                    executeEnemyAction(enemy, EnemyAction.REST, messages, false, 0);
+                }
             }
         }
         
-        // apply position changes
-        session.setPlayerPosition(newPlayerPos);
-        if (enemy.getHp() > 0) {
-            enemy.setEnemyPosition(newEnemyPos);
+        // === ENEMY ACTION PHASE (for ATTACK action only - dodge/rest handled above) ===
+        if (playerAction == FightAction.ATTACK && enemy.getHp() > 0) {
+            executeEnemyAction(enemy, enemyAction, messages, enemyAction == EnemyAction.ATTACK, enemyDamage);
+            if (enemyAction == EnemyAction.ATTACK && enemy.getCurrentStamina() >= ENEMY_ATTACK_STAMINA_COST) {
+                session.setCurrentHp(session.getCurrentHp() - enemyDamage);
+            }
         }
-        
-        // Show current positions
-        messages.add("Positions - You: " + session.getPlayerPosition().name() + " | " + 
-                    enemy.getName() + ": " + enemy.getEnemyPosition().name());
         
         // Ensure HP doesn't go below 0
         if (session.getCurrentHp() < 0) {
@@ -378,9 +339,74 @@ public class FightService {
             enemy.setHp(0);
         }
         
-        // Note: No explicit save needed - @Transactional handles persistence
-        
         return messages;
+    }
+    
+    /**
+     * Determine what action the enemy should take based on stamina
+     */
+    private EnemyAction determineEnemyAction(Enemy enemy) {
+        int currentStamina = enemy.getCurrentStamina() != null ? enemy.getCurrentStamina() : 0;
+        
+        // Cannot attack if not enough stamina
+        if (currentStamina < ENEMY_ATTACK_STAMINA_COST) {
+            return EnemyAction.REST;
+        }
+        
+        // If stamina is low, 50% chance to rest proactively
+        if (currentStamina < ENEMY_LOW_STAMINA_THRESHOLD && Math.random() < 0.5) {
+            return EnemyAction.REST;
+        }
+        
+        // Otherwise, attack
+        return EnemyAction.ATTACK;
+    }
+    
+    /**
+     * Execute enemy action and add appropriate messages
+     */
+    private void executeEnemyAction(Enemy enemy, EnemyAction action, List<String> messages, 
+                                    boolean dealsFullDamage, int damageAmount) {
+        if (action == EnemyAction.ATTACK) {
+            if (enemy.getCurrentStamina() >= ENEMY_ATTACK_STAMINA_COST) {
+                enemy.setCurrentStamina(enemy.getCurrentStamina() - ENEMY_ATTACK_STAMINA_COST);
+                messages.add("═════ The " + enemy.getName() + " attacks! ═════");
+                if (dealsFullDamage) {
+                    messages.add("     " + damageAmount + " damage received!");
+                } else {
+                    messages.add("     The attack misses!");
+                }
+                //messages.add("     Enemy stamina: -" + ENEMY_ATTACK_STAMINA_COST);
+            } else {
+                // Forced to rest instead
+                int staminaRecovered = Math.min(
+                    ENEMY_REST_STAMINA_GAIN,
+                    enemy.getMaxStamina() - enemy.getCurrentStamina()
+                );
+                enemy.setCurrentStamina(enemy.getCurrentStamina() + staminaRecovered);
+                messages.add("═════ The " + enemy.getName() + " is exhausted and catches its breath... ═════");
+                messages.add("     Enemy stamina: +" + staminaRecovered);
+            }
+        } else { // REST
+            int staminaRecovered = Math.min(
+                ENEMY_REST_STAMINA_GAIN,
+                enemy.getMaxStamina() - enemy.getCurrentStamina()
+            );
+            enemy.setCurrentStamina(enemy.getCurrentStamina() + staminaRecovered);
+            messages.add("═════ The " + enemy.getName() + " catches its breath... ═════");
+            messages.add("     Enemy stamina: +" + staminaRecovered);
+        }
+    }
+    
+    /**
+     * Get dodge success chance based on build type
+     */
+    private double getDodgeChance(GameSession.BuildType buildType) {
+        return switch (buildType) {
+            case HEAVY -> DODGE_CHANCE_HEAVY;
+            case LIGHT -> DODGE_CHANCE_LIGHT;
+            case BALANCED -> DODGE_CHANCE_BALANCED;
+        };
     }
     
     /**
@@ -403,14 +429,8 @@ public class FightService {
         
         Enemy currentEnemy = getOrSpawnEnemy(session);
         
-        // Reset positions to CENTER at start of new fight
-        session.setPlayerPosition(Position.CENTER);
-        currentEnemy.setEnemyPosition(Position.CENTER);
-        
         List<String> messages = new ArrayList<>();
         messages.add("═════ A " + currentEnemy.getName() + " blocks your path! ═════");
-        messages.add("Both combatants take CENTER position!");
-        messages.add("");
         messages.addAll(buildFightStatusMessages(session, currentEnemy));
         messages.addAll(buildActionMenu());
         
@@ -432,13 +452,13 @@ public class FightService {
         int enemyHp = ENEMY_BASE_HP + (playerLevel * ENEMY_HP_PER_LEVEL);
         int enemyDamage = ENEMY_BASE_DAMAGE + (playerLevel * ENEMY_DAMAGE_PER_LEVEL);
         int coinReward = ENEMY_BASE_COINS + (playerLevel * ENEMY_COINS_PER_LEVEL);
+        int enemyMaxStamina = ENEMY_BASE_STAMINA + (playerLevel * ENEMY_STAMINA_PER_LEVEL);
         
         // Enemy name based on level
         String enemyName = "Level " + playerLevel + " Monster";
         
-        // Note: Stamina and Speed fields removed from Enemy entity as they were unused
-        Enemy enemy = new Enemy(enemyName, enemyHp, enemyDamage, coinReward, session);
-        enemy.setEnemyPosition(Position.CENTER); // Start at center
+        // Create enemy with stamina management
+        Enemy enemy = new Enemy(enemyName, enemyHp, enemyDamage, coinReward, enemyMaxStamina, session);
         
         return enemyRepo.save(enemy);
     }
@@ -497,25 +517,6 @@ public class FightService {
             .orElseGet(() -> spawnEnemy(session));
     }
     
-    /**
-     * Perform forced rest when player has insufficient stamina for an action
-     * Updates session stamina and adds appropriate messages
-     * 
-     * @param session The game session (modified in place)
-     * @param messages List to add rest messages to
-     */
-    private void performForcedRest(GameSession session, List<String> messages) {
-        messages.add("═════ Not enough stamina! ═════");
-        messages.add(" You're forced to rest from exhaustion...");
-        
-        int newStamina = Math.min(
-            session.getCurrentStamina() + REST_STAMINA_GAIN, 
-            session.getMaxStamina()
-        );
-        session.setCurrentStamina(newStamina);
-        
-        messages.add("     " + REST_STAMINA_GAIN + " stamina recovered");
-    }
     
     /**
      * Build status messages showing current battle state
@@ -529,11 +530,14 @@ public class FightService {
         List<String> status = new ArrayList<>();
         int enemyHp = Math.max(enemy.getHp(), 0);
         int enemyMaxHp = ENEMY_BASE_HP + (session.getLevel() * ENEMY_HP_PER_LEVEL);
-        String healthBar = buildHealthBar(enemyHp, enemyMaxHp, 20);
+        int enemyStamina = enemy.getCurrentStamina() != null ? enemy.getCurrentStamina() : 0;
+        int enemyMaxStamina = enemy.getMaxStamina() != null ? enemy.getMaxStamina() : ENEMY_BASE_STAMINA;
         
-        status.add(enemy.getName().toUpperCase() + ": " + enemyHp + " HP " + healthBar);
-        status.add("Position - You: " + session.getPlayerPosition().name() + " | " + 
-                  enemy.getName() + ": " + enemy.getEnemyPosition().name());
+        String healthBar = buildHealthBar(enemyHp, enemyMaxHp, 20);
+        String staminaBar = buildHealthBar(enemyStamina, enemyMaxStamina, 15);
+        
+        status.add("  Enemy HP:      " + enemyHp + "/" + enemyMaxHp + " " + healthBar);
+        status.add("  Enemy Stamina: " + enemyStamina + "/" + enemyMaxStamina + " " + staminaBar);
         return status;
     }
     
@@ -571,11 +575,9 @@ public class FightService {
         List<String> menu = new ArrayList<>();
         
         menu.add("═════ ACTIONS ═════");
-        menu.add("  attack [left|center|right]  │  Strike a position  (-" + ATTACK_STAMINA_COST + " stamina)");
-        menu.add("  dodge [left|center|right]   │  Move & evade       (-" + DODGE_STAMINA_COST + " stamina)");
-        menu.add("  rest                         │  Recover stamina    (+" + REST_STAMINA_GAIN + " stamina)");
-        menu.add("");
-        menu.add("Examples: 'attack left', 'dodge center', 'rest'");
+        menu.add("  ATTACK              │                (-" + ATTACK_STAMINA_COST + " stamina)");
+        menu.add("  DODGE [left/right]  │  Heal " + DODGE_HEAL_AMOUNT + " HP on success     (-" + DODGE_STAMINA_COST + " stamina)");
+        menu.add("  REST                │  Recover stamina          (+" + REST_STAMINA_GAIN + " stamina, enemy attacks)");
         
         return menu;
     }

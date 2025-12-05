@@ -55,10 +55,12 @@ public final class Mappers {
             view.setEnemyName(currentEnemy.getName());
             view.setEnemyHp(safeInt(currentEnemy.getHp()));
             view.setEnemyDamage(safeInt(currentEnemy.getDamage()));
+            view.setEnemyStamina(safeInt(currentEnemy.getCurrentStamina()));
         } else {
             view.setEnemyName(null);
             view.setEnemyHp(null);
             view.setEnemyDamage(null);
+            view.setEnemyStamina(null);
         }
 
         //npc info (can be null if not in shop)
