@@ -56,8 +56,8 @@ const getTipsForPhase = (phase) => {
     ],
     FIGHT: [
       'ATTACK - costs 10 stamina, always hits',
-      'DODGE left/right - costs 10 stamina, 15 HP heal on success (fails: 50% dmg)',
-      'REST - gain 30 stamina; enemy gets a free attack if they have stamina',
+      'DODGE left/right - costs 10 stamina; heals ~10% max HP (min 15) on success; fail takes 50% dmg',
+      'REST - recover ~25% max stamina (min 30); enemy attacks if they have stamina',
       'Watch enemy stamina: they must rest when low; rest safely if they are drained',
       'You lose if HP hits 0; keep stamina to avoid being forced to rest'
     ],
