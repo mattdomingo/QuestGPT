@@ -249,14 +249,16 @@ public class FightService {
                     messages.add("═════ You strike " + attackDir.name() + "! ═════");
                     
                     // Check if attack hits (player attacks where enemy is)
-                    if (attackDir == enemyPos && enemyAction != EnemyAction.DODGE) {
-                        // Hit! Enemy is at that position and not dodging away
+                    if (attackDir == enemyPos && enemyAction == EnemyAction.DODGE && enemyTargetPos != enemyPos) {
+                        // Enemy successfully dodges away from this position to a different position
+                        messages.add("     The " + enemy.getName() + " evades!");
+                    } else if (attackDir == enemyPos) {
+                        // Hit! Enemy is at that position and either:
+                        // - Not dodging, OR
+                        // - Dodging to the same position (not actually moving)
                         enemy.setHp(enemy.getHp() - playerDamage);
                         playerHitEnemy = true;
                         messages.add("     Direct hit! → " + playerDamage + " damage dealt");
-                    } else if (attackDir == enemyPos && enemyAction == EnemyAction.DODGE) {
-                        // Enemy dodges away from this position
-                        messages.add("     The " + enemy.getName() + " evades!");
                     } else {
                         // Missed - enemy not at that position
                         messages.add("     Missed! Enemy was at " + enemyPos.name());

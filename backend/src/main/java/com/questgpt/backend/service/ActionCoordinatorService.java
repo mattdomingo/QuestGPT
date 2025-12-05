@@ -245,18 +245,18 @@ public class ActionCoordinatorService {
         String normalized = input.toLowerCase().trim();
         
         // Check for LEFT
-        if (normalized.contains("left") || normalized.contains("l")) {
+        if (normalized.contains("left")) {
             return Position.LEFT;
         }
         
         // Check for RIGHT
-        if (normalized.contains("right") || normalized.contains("r")) {
+        if (normalized.contains("right")) {
             return Position.RIGHT;
         }
         
         // Check for CENTER (or variations)
         if (normalized.contains("center") || normalized.contains("centre") || 
-            normalized.contains("middle") || normalized.contains("c")) {
+            normalized.contains("middle")) {
             return Position.CENTER;
         }
         
