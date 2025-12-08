@@ -231,7 +231,7 @@ public class FightService {
         Position startEnemyPos = enemy.getEnemyPosition();
         
         // Enemy: Randomly choose action and direction
-        EnemyAction enemyAction = Math.random() < 0.5 ? EnemyAction.ATTACK : EnemyAction.DODGE;
+        EnemyAction enemyAction = Math.random() < 0.8 ? EnemyAction.ATTACK : EnemyAction.DODGE;
         Position enemyTargetPos;
         
         // Ensure enemy doesn't dodge to same position
@@ -246,8 +246,8 @@ public class FightService {
             // Randomly select from valid positions
             enemyTargetPos = validDodgePositions.get((int)(Math.random() * validDodgePositions.size()));
         } else {
-            // For attacks, any direction is valid
-            enemyTargetPos = Position.random();
+            // For attacks, enemy attacks where player was at end of previous turn (FOR NOW)
+            enemyTargetPos = startPlayerPos;
         }
         
         // Calculate NEW positions (where each combatant will be after actions)
@@ -291,7 +291,7 @@ public class FightService {
                 // Direct hit, You attacked where they are/will be
                 enemy.setHp(enemy.getHp() - playerDamage);
                 playerHitEnemy = true;
-                messages.add("     Direct hit! → " + playerDamage + " damage dealt");
+                messages.add("     Direct hit! - " + playerDamage + " damage dealt");
             } else {
                 // Miss - they're not at that position after their action
                 if (enemyAction == EnemyAction.DODGE && playerTargetPos == startEnemyPos) {
@@ -336,8 +336,13 @@ public class FightService {
             
             // ENEMY ATTACKS PLAYER
             if (enemyAction == EnemyAction.ATTACK) {
-                messages.add("═════ The " + enemy.getName() + " attacks " + enemyTargetPos.name() + "! ═════");
                 
+                //This line changes the odds so that the monster will attack the player's starting position 
+                // 80% of the time and the player's current position 20% of the time (ensuring a hit)
+                enemyTargetPos = Math.random() < 0.8 ? startPlayerPos : newPlayerPos;
+
+                messages.add("═════ The " + enemy.getName() + " attacks " + enemyTargetPos.name() + "! ═════");
+
                 // Hit if: attack targets where player ENDS UP after their action
                 if (enemyTargetPos == newPlayerPos) {
                     // Hit! Enemy attacked where you are/will be
