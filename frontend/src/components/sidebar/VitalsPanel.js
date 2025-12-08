@@ -15,12 +15,8 @@ export default function VitalsPanel({ player }) {
           <span><TbHeartFilled /> Health</span>
           <span>{hp} / {maxHp}</span>
         </div>
-        <br></br>
         <div className="bar">
           <div className="fill" style={{ width: `${hpPercent}%` }} />
-        </div>
-        <br></br>
-        <div className="stat-label">
         </div>
       </div>
       <div>
@@ -28,11 +24,9 @@ export default function VitalsPanel({ player }) {
           <span><TbBoltFilled /> Stamina</span>
           <span>{stamina} / {maxStamina}</span>
         </div>
-        <br></br>
         <div className="bar">
           <div className="fill" style={{ width: `${staminaPercent}%` }} />
         </div>
-        <br></br>
       </div>
     </div>
   );
