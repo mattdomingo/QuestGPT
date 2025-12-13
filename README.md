@@ -24,69 +24,6 @@ The game only ends when the player is defeated - how long can you survive?
 - **Dynamic Item System**: Weapons, armor, gems, and healing items scale with your level
 - **Persistent Sessions**: Your game progress is saved and can be resumed later
 
-## Game Mechanics
-
-### Combat Actions
-
-**ATTACK**
-- Costs: 10 stamina
-- Effect: Always hits the enemy for your full damage stat
-- Use when: You have sufficient stamina and want to deal consistent damage
-
-**DODGE**
-- Costs: 10 stamina
-- Success rates: Heavy (30%), Balanced (50%), Light (70%)
-- On success: Avoid all damage AND heal 15 HP (currently flat, will scale with level)
-- On failure: Take 50% damage from enemy attack
-- Use when: You have stamina and need to avoid/reduce damage
-
-**REST**
-- Costs: 0 stamina
-- Effect: Gain 30 stamina (currently flat, will scale with level)
-- Risk: Enemy gets a free attack if they have enough stamina
-- Use when: Your stamina is low and you need to recover
-
-**RUN**
-- Attempt to escape from combat
-- Success/failure depends on game logic
-
-### Enemy AI Behavior
-
-Enemies have their own stamina management:
-- Base stamina: 70 + (12 per level)
-- Attack cost: 8 stamina
-- Rest gain: 20 stamina
-- Low stamina threshold: 20
-
-**Enemy Decision Making:**
-1. If stamina >= 8: Attack the player
-2. If stamina < 8: Cannot attack, forced to rest
-3. If stamina < 20 but >= 8: 50% chance to rest preemptively
-
-### Progression System
-
-**Leveling Up:**
-- Defeat 3 enemies to advance one level
-- Each level increases: Max HP, Max Stamina, Damage, and Speed
-- Enemies also scale with your level, becoming progressively harder
-
-**Ranks by Level:**
-- Level 1-3: Novice
-- Level 4-6: Apprentice
-- Level 7-10: Knight
-- Level 11-15: Champion
-- Level 16+: Legend
-
-### Shop System
-
-Visit shops to purchase upgrades:
-- **Weapons**: Increase your damage output
-- **Armor**: Increase your maximum HP
-- **Gems**: Increase your speed stat
-- **Healing Items**: Restore HP immediately
-
-All items scale with your current level, ensuring balanced progression throughout the game.
-
 ## Technology Stack
 
 ### Frontend Architecture
@@ -253,6 +190,70 @@ Project_01/
 |
 |-- docker-compose.yml       # Docker configuration for MySQL
 ```
+
+
+## Game Mechanics
+
+### Combat Actions
+
+**ATTACK**
+- Costs: 10 stamina
+- Effect: Always hits the enemy for your full damage stat
+- Use when: You have sufficient stamina and want to deal consistent damage
+
+**DODGE**
+- Costs: 10 stamina
+- Success rates: Heavy (30%), Balanced (50%), Light (70%)
+- On success: Avoid all damage AND heal 15 HP (currently flat, will scale with level)
+- On failure: Take 50% damage from enemy attack
+- Use when: You have stamina and need to avoid/reduce damage
+
+**REST**
+- Costs: 0 stamina
+- Effect: Gain 30 stamina (currently flat, will scale with level)
+- Risk: Enemy gets a free attack if they have enough stamina
+- Use when: Your stamina is low and you need to recover
+
+**RUN**
+- Attempt to escape from combat
+- Success/failure depends on game logic
+
+### Enemy AI Behavior
+
+Enemies have their own stamina management:
+- Base stamina: 70 + (12 per level)
+- Attack cost: 8 stamina
+- Rest gain: 20 stamina
+- Low stamina threshold: 20
+
+**Enemy Decision Making:**
+1. If stamina >= 8: Attack the player
+2. If stamina < 8: Cannot attack, forced to rest
+3. If stamina < 20 but >= 8: 50% chance to rest preemptively
+
+### Progression System
+
+**Leveling Up:**
+- Defeat 3 enemies to advance one level
+- Each level increases: Max HP, Max Stamina, Damage, and Speed
+- Enemies also scale with your level, becoming progressively harder
+
+**Ranks by Level:**
+- Level 1-3: Novice
+- Level 4-6: Apprentice
+- Level 7-10: Knight
+- Level 11-15: Champion
+- Level 16+: Legend
+
+### Shop System
+
+Visit shops to purchase upgrades:
+- **Weapons**: Increase your damage output
+- **Armor**: Increase your maximum HP
+- **Gems**: Increase your speed stat
+- **Healing Items**: Restore HP immediately
+
+All items scale with your current level, ensuring balanced progression throughout the game.
 
 ## Installation & Setup
 
