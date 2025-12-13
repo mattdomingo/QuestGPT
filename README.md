@@ -1,240 +1,707 @@
-**QuestGPT**
+# QuestGPT
 
-### Project Abstract
+**An AI-Powered Text-Based RPG Survival Game**
 
-Infinite survival game consisting of players, enemies, npcs and shop to progress levels. Game only ends when player is defeated by enemy.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.6-green.svg)](https://spring.io/projects/spring-boot)
+[![React](https://img.shields.io/badge/React-19.2.0-blue.svg)](https://reactjs.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-blue.svg)](https://www.mysql.com/)
 
-This is an example paragraph written in markdown. You can use *italics*, **bold**, and other formatting options. You can also <u>use inline html</u> to format your text. The example sections included in this document are not necessarily all the sections you will want, and it is possible that you won't use all the one's provided. It is your responsibility to create a document that adequately conveys all the information about your project specifications and requirements.
+## Project Overview
 
-Please view this file's source to see `<!--comments-->` with guidance on how you might use the different sections of this document. 
+QuestGPT is an infinite survival game where players battle increasingly difficult enemies, visit AI-generated shops with unique NPCs, and progress through levels in an endless adventure. The game combines strategic combat mechanics with dynamic storytelling powered by large language models, creating a unique experience for each playthrough.
 
-### Customer
+The game only ends when the player is defeated - how long can you survive?
 
-<!--A brief description of the customer for this software, both in general (the population who might eventually use such a system) and specifically for this document (the customer(s) who informed this document). Every project will have a customer from the CS506 instructional staff. Requirements should not be derived simply from discussion among team members. Ideally your customer should not only talk to you about requirements but also be excited later in the semester to use the system.-->
+## Key Features
 
-### Specification
+- **Three Build Types**: Choose between Heavy (high defense), Balanced (versatile), or Light (high dodge chance) playstyles
+- **Strategic Combat System**: Manage stamina, health, and action choices (Attack, Dodge, Rest, Run)
+- **AI-Generated NPCs**: Every shop visit features a unique merchant with personality and backstory
+- **Progressive Difficulty**: Enemy stats scale with your level - enemies get stronger as you advance
+- **Level-Based Progression**: Defeat 3 enemies to level up and increase your stats
+- **Dynamic Item System**: Weapons, armor, gems, and healing items scale with your level
+- **Persistent Sessions**: Your game progress is saved and can be resumed later
 
-Java 21
+## Game Mechanics
 
-**Build Tool:** Gradle 8.14.3
-- Build commands: `./gradlew build`, `./gradlew bootRun`
-- Dependencies managed in `backend/build.gradle`
+### Combat Actions
 
-**IDE Configuration:**
-- Eclipse plugin enabled for VS Code compatibility
-- Generates `.classpath` and `.project` files to help VS Code's Java extension recognize Spring Boot dependencies
-- Both Gradle and Eclipse output to `backend/build/` directory
-- Note: If adding new dependencies to `build.gradle`, run `./gradlew eclipse` to regenerate IDE configuration files
+**ATTACK**
+- Costs: 10 stamina
+- Effect: Always hits the enemy for your full damage stat
+- Use when: You have sufficient stamina and want to deal consistent damage
 
-**Compile Only:**
-- cd backend
-- ./gradlew compileJava
+**DODGE**
+- Costs: 10 stamina
+- Success rates: Heavy (30%), Balanced (50%), Light (70%)
+- On success: Avoid all damage AND heal 15 HP (currently flat, will scale with level)
+- On failure: Take 50% damage from enemy attack
+- Use when: You have stamina and need to avoid/reduce damage
 
-**Full build:**
-- cd backend
-- ./gradlew build
-
-**Clean and rebuild**
-- cd backend
-- ./gradlew clean build
+**REST**
+- Costs: 0 stamina
+- Effect: Gain 30 stamina (currently flat, will scale with level)
+- Risk: Enemy gets a free attack if they have enough stamina
+- Use when: Your stamina is low and you need to recover
 
 **RUN**
-- cd backend
-- ./gradlew bootRun
+- Attempt to escape from combat
+- Success/failure depends on game logic
 
-**Database configuration**
-- docker compose up -d (only when file is named "docker-compose.yml")
-- docker ps (verify container is running)
-- docker compose exec db mysql -u root -p1234 (run mysql cli on current container as root user)
-- docker compose down (stop the container)
+### Enemy AI Behavior
 
-<!--A detailed specification of the system. UML, or other diagrams, such as finite automata, or other appropriate specification formalisms, are encouraged over natural language.-->
+Enemies have their own stamina management:
+- Base stamina: 70 + (12 per level)
+- Attack cost: 8 stamina
+- Rest gain: 20 stamina
+- Low stamina threshold: 20
 
-<!--Include sections, for example, illustrating the database architecture (with, for example, an ERD).-->
+**Enemy Decision Making:**
+1. If stamina >= 8: Attack the player
+2. If stamina < 8: Cannot attack, forced to rest
+3. If stamina < 20 but >= 8: 50% chance to rest preemptively
 
-<!--Included below are some sample diagrams, including some example tech stack diagrams.-->
+### Progression System
 
-#### Technology Stack
+**Leveling Up:**
+- Defeat 3 enemies to advance one level
+- Each level increases: Max HP, Max Stamina, Damage, and Speed
+- Enemies also scale with your level, becoming progressively harder
 
-Here are some sample technology stacks that you can use for inspiration:
+**Ranks by Level:**
+- Level 1-3: Novice
+- Level 4-6: Apprentice
+- Level 7-10: Knight
+- Level 11-15: Champion
+- Level 16+: Legend
+
+### Shop System
+
+Visit shops to purchase upgrades:
+- **Weapons**: Increase your damage output
+- **Armor**: Increase your maximum HP
+- **Gems**: Increase your speed stat
+- **Healing Items**: Restore HP immediately
+
+All items scale with your current level, ensuring balanced progression throughout the game.
+
+## Technology Stack
+
+### Frontend Architecture
 
 ```mermaid
-flowchart RL
-subgraph Front End
-	A(Typescript: React)
-end
-	
-subgraph Back End
-	B(Java - Springboot)
-end
-	
-subgraph Database
-	C[(MySQL)]
-end
-
-A <-->|"REST API"| B
-B <-->|Springboot| C
+flowchart LR
+    A[React 19.2.0] --> B[GameScreen Component]
+    A --> C[Sidebar Components]
+    A --> D[Story Panel]
+    B --> E[Game State Management]
+    E --> F[API Service Layer]
+    F --> G[Backend REST API]
 ```
 
-#### Database
+**Frontend Stack:**
+- **React 19.2.0**: Modern UI framework with hooks
+- **JavaScript ES6+**: Core programming language
+- **CSS3**: Custom styling with animations
+- **React Icons 5.5.0**: UI iconography
+- **React Router DOM 6.28.0**: Navigation management
+- **Fetch API**: HTTP client for backend communication
+
+### Backend Architecture
 
 ```mermaid
----
-title: Database for QuestGPT
----
+flowchart TB
+    A[Spring Boot 3.5.6] --> B[GameController]
+    A --> C[SignalController]
+    B --> D[GameService]
+    B --> E[LLM Integration]
+    D --> F[JPA Repositories]
+    F --> G[MySQL Database]
+    E --> H[AI-Generated Content]
+```
+
+**Backend Stack:**
+- **Java 21**: Modern Java with latest features
+- **Spring Boot 3.5.6**: Enterprise application framework
+- **Spring Data JPA**: Database abstraction layer
+- **Hibernate ORM**: Object-relational mapping
+- **MySQL Connector/J**: JDBC driver
+- **Gradle 8.14.3**: Build automation tool
+
+### Database Schema
+
+```mermaid
 erDiagram
-    Player ||--o{ Item : "owns"
-    NPC ||--o{ Item : "drops"
-    Item ||--|| ItemStats : "has"
+    GameSession ||--o{ BattleEvent : "has"
+    GameSession ||--o{ ShopEvent : "visits"
+    GameSession ||--o{ Enemy : "spawns"
+    BattleEvent }o--|| Enemy : "fought"
+    ShopEvent ||--o{ ShopPurchasedSlot : "tracks"
 
-    Player {
-        int player_id PK
-        string name
-        int hp
-        int coins
-        int stage
-    }
-
-    NPC {
-        int npc_id PK
-    }
-
-    Item {
-        int item_id PK
-        int player_id FK
-        int npc_id FK
-        string name
-    }
-
-    ItemStats {
-        int istats_id PK
-        int item_id FK
+    GameSession {
+        int id PK
+        string session_token UK
+        boolean is_active
+        string player_name
+        enum build_type
+        int current_hp
+        int max_hp
         int damage
-        int defense        
-        int cost
+        int speed
+        int current_stamina
+        int max_stamina
+        int coins
+        int weapon_level
+        int armor_level
+        int gem_level
+        enum current_phase
+        int level
+        int enemies_defeated
+        datetime created_at
+        datetime last_active_at
+        datetime expires_at
     }
 
     Enemy {
-        int enemy_id PK
+        long id PK
+        int session_id FK
         string name
-        int coins
-        int damage
         int hp
+        int damage
+        int coins
+    }
+
+    BattleEvent {
+        long id PK
+        int session_id FK
+        long enemy_id FK
+        int damage_dealt
+        int damage_taken
+        boolean victory
+        int coins_earned
+        datetime battle_time
+    }
+
+    ShopEvent {
+        long id PK
+        int session_id FK
+        string npc_name
+        string npc_description
+        string shop_type
+        int coins_spent
+        datetime visit_time
+    }
+
+    ShopPurchasedSlot {
+        long shop_event_id FK
+        int slot_index
     }
 ```
 
-
-
-#### Class Diagram
+### System Architecture
 
 ```mermaid
----
-title: Class Diagram for QuestGPT (Fixed)
----
-classDiagram
-    class Player {
-        - int player_id
-        - string name
-        - int hp
-        - int coins
-        - int stage
-        + getItems()
-    }
+flowchart RL
+    subgraph Frontend
+        A[React Application<br/>Port 3000]
+    end
+    
+    subgraph Backend
+        B[Spring Boot API<br/>Port 8080]
+    end
+    
+    subgraph Database
+        C[(MySQL 8.0<br/>Port 3306)]
+    end
 
-    class NPC {
-        - int npc_id
-    }
-
-    class Item {
-        - int item_id
-        - int player_id
-        - int npc_id
-        - string name
-        + getStats()
-    }
-
-    class ItemStats {
-        - int istats_id
-        - int item_id
-        - int damage
-        - int defense
-        - int cost
-    }
-
-    class Enemy {
-        - int enemy_id
-        - string name
-        - int coins
-        - int damage
-        - int hp
-    }
-
-    %% Relationships
-    Player "1" --> "many" Item : owns
-    NPC "1" --> "many" Item : drops
-    Item "1" --> "1" ItemStats : has
+    A <-->|REST API<br/>JSON| B
+    B <-->|JDBC<br/>JPA/Hibernate| C
 ```
 
-#### Flowchart
+## Project Structure
+
+```
+Project_01/
+|-- frontend/                 # React frontend application
+    |-- src/
+        |-- GameScreen.js    # Main game component
+        |-- components/
+            |-- sidebar/     # Player stats and inventory
+            |-- story/       # Story and message display
+        |-- services/
+            |-- api.js       # Backend API integration
+    |-- public/              # Static assets
+    |-- package.json
+|
+|-- backend/                  # Spring Boot backend
+    |-- src/main/java/com/questgpt/backend/
+        |-- controller/      # REST API controllers
+        |-- service/         # Business logic
+        |-- repository/      # Database access
+        |-- entity/          # JPA entities
+        |-- dto/             # Data transfer objects
+        |-- util/            # Utility classes
+    |-- src/main/resources/
+        |-- application.yml  # Configuration
+    |-- build.gradle         # Build configuration
+|
+|-- database/
+    |-- init/                # Database initialization scripts
+    |-- migrations/          # Schema migration files
+|
+|-- docker-compose.yml       # Docker configuration for MySQL
+```
+
+## Installation & Setup
+
+### Prerequisites
+
+- **Java 21** or higher
+- **Node.js 18+** and npm
+- **Docker** and Docker Compose (for database)
+- **MySQL 8.0** (via Docker)
+- **Gradle 8.14.3** (included via wrapper)
+
+### Quick Start - Local Development
+
+**Option 1: Using the startup script (recommended)**
+
+```bash
+# Clone the repository
+git clone <repository-url>
+cd Project_01
+
+# Make scripts executable
+chmod +x scripts/*.sh
+chmod +x *.sh
+
+# Start everything with one command
+./scripts/startup.sh --mode local
+# Or from root: ./startup.sh --mode local
+```
+
+**Option 2: Manual setup**
+
+1. **Start the MySQL database**
+```bash
+docker compose up -d
+```
+
+2. **Verify database is running**
+```bash
+docker ps
+# Should show a MySQL container running on port 53336
+```
+
+3. **Initialize the database (first time only)**
+```bash
+./scripts/init-database.sh
+# Or from root: ./init-database.sh
+```
+
+4. **Start the backend**
+```bash
+cd backend
+SPRING_PROFILES_ACTIVE=dev ./gradlew bootRun
+```
+
+5. **Start the frontend** (in a new terminal)
+```bash
+cd frontend
+npm install  # First time only
+npm start
+```
+
+6. **Access the application**
+- Open your browser to `http://localhost:3000`
+- Backend API runs on `http://localhost:8080`
+
+### VM Deployment Mode
+
+For production deployment with a remote database:
+
+```bash
+# Create SSH tunnel to VM
+ssh -f -N -L 127.0.0.1:3306:127.0.0.1:3306 <username>@cs506x01.cs.wisc.edu
+
+# Create backend/.env file with credentials
+cat > backend/.env << EOF
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=questgpt
+DB_USER=root
+DB_PASS=<your-password>
+EOF
+
+# Start with VM profile
+export $(grep -v '^#' backend/.env | grep -v '^$' | xargs)
+cd backend
+SPRING_PROFILES_ACTIVE=vm ./gradlew bootRun
+```
+
+Or use the automated script:
+```bash
+./scripts/startup.sh --host cs506x01.cs.wisc.edu --user <username>
+```
+
+## Build Commands
+
+### Backend
+
+**Compile only:**
+```bash
+cd backend
+./gradlew compileJava
+```
+
+**Full build:**
+```bash
+cd backend
+./gradlew build
+```
+
+**Clean and rebuild:**
+```bash
+cd backend
+./gradlew clean build
+```
+
+**Run the application:**
+```bash
+cd backend
+./gradlew bootRun
+```
+
+**Run tests:**
+```bash
+cd backend
+./gradlew test
+```
+
+**Regenerate IDE configuration (after adding dependencies):**
+```bash
+cd backend
+./gradlew eclipse
+```
+
+### Frontend
+
+**Install dependencies:**
+```bash
+cd frontend
+npm install
+```
+
+**Start development server:**
+```bash
+npm start
+```
+
+**Build for production:**
+```bash
+npm run build
+```
+
+**Run tests:**
+```bash
+npm test
+```
+
+**Lint code:**
+```bash
+npm run lint
+```
+
+## Database Management
+
+### Docker Commands
+
+**Start database:**
+```bash
+docker compose up -d
+```
+
+**Check database status:**
+```bash
+docker ps
+```
+
+**Access MySQL CLI:**
+```bash
+docker compose exec db mysql -u root -p1234
+```
+
+**View logs:**
+```bash
+docker compose logs -f db
+```
+
+**Stop database:**
+```bash
+docker compose down
+```
+
+**Reset database completely:**
+```bash
+docker compose down -v  # Removes volumes (all data)
+docker compose up -d
+./init-database.sh
+```
+
+### Database Utilities
+
+**Initialize database schema:**
+```bash
+./scripts/init-database.sh
+```
+
+**Check database connectivity:**
+```bash
+./scripts/check-db.sh
+```
+
+**Clear all game data:**
+```bash
+./scripts/clear-db.sh
+```
+
+**Apply migrations:**
+```bash
+./scripts/apply-migrations.sh
+```
+
+For detailed script documentation, see [scripts/README.md](scripts/README.md)
+
+## Game Flow Diagram
 
 ```mermaid
----
-title: Sample Program Flowchart
----
-graph TD;
-    Start([Start]) --> Input_Data[/Input Data/];
-    Input_Data --> Process_Data[Process Data];
-    Process_Data --> Validate_Data{Validate Data};
-    Validate_Data -->|Valid| Process_Valid_Data[Process Valid Data];
-    Validate_Data -->|Invalid| Error_Message[/Error Message/];
-    Process_Valid_Data --> Analyze_Data[Analyze Data];
-    Analyze_Data --> Generate_Output[Generate Output];
-    Generate_Output --> Display_Output[/Display Output/];
-    Display_Output --> End([End]);
-    Error_Message --> End;
+stateDiagram-v2
+    [*] --> WELCOME
+    WELCOME --> SHOP : Player types "shop"
+    WELCOME --> FIGHT : Player types "fight"
+    
+    SHOP --> STORY : Player types "done"
+    
+    STORY --> SHOP : Player types "shop"
+    STORY --> FIGHT : Player types "fight"
+    
+    FIGHT --> REWARD : Player defeats enemy
+    FIGHT --> GAME_OVER : Player HP reaches 0
+    
+    REWARD --> SHOP : Player types "shop"
+    REWARD --> FIGHT : Player types "fight"
+    REWARD --> STORY : Player explores
+    
+    GAME_OVER --> [*]
 ```
 
-#### Behavior
+## API Endpoints
 
-```mermaid
----
-title: Sample State Diagram For Coffee Application
----
-stateDiagram
-    [*] --> Start Game
-    Start --> Guide : Explain game
-    Guide --> TutorialEnemy : Fight enemy
-    TutorialEnemy --> Shop : Explore shop
-    Shop --> ProgressStory : Progress Story
-    ProgressStory --> Enemy : Fight enemy
-    Enemy --> End Game : Game over
+### Game Management
 
+**POST** `/api/game/start-natural`
+- Start a new game session with natural language input
+- Handles name and build type selection
+
+**POST** `/api/game/{sessionToken}/action`
+- Submit player actions (attack, dodge, rest, run, shop, buy, etc.)
+- Returns updated game state
+
+**GET** `/api/game/{sessionToken}`
+- Retrieve current game session state
+
+**DELETE** `/api/game/{sessionToken}`
+- Delete a game session and all associated data
+
+### Signal Testing (Development)
+
+**POST** `/api/signal`
+- Create a test signal
+
+**GET** `/api/signals`
+- Get all signals
+
+**GET** `/api/signal/{id}`
+- Get specific signal
+
+**PUT** `/api/signal/{id}`
+- Update a signal
+
+**DELETE** `/api/signal/{id}`
+- Delete a signal
+
+## Configuration
+
+### Spring Profiles
+
+**dev** (Local Development)
+- Database: `localhost:53336` (Docker)
+- Username: `root`
+- Password: `1234`
+
+**vm** (Production)
+- Database: `localhost:3306` (SSH tunnel to VM)
+- Credentials: Loaded from environment variables
+
+### Environment Variables
+
+Create a `backend/.env` file:
+```properties
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=questgpt
+DB_USER=root
+DB_PASS=your_password_here
 ```
 
-#### Sequence Diagram
+Note: The `.env` file is gitignored and should never be committed.
 
-```mermaid
-sequenceDiagram
+## Development Guidelines
 
-participant ReactFrontend
-participant JavaBackend
-participant MySQLDatabase
+### IDE Setup
 
-ReactFrontend ->> JavaBackend: HTTP Request (e.g., GET /api/data)
-activate JavaBackend
+The project is configured for VS Code and other modern IDEs:
 
-JavaBackend ->> MySQLDatabase: Query (e.g., SELECT * FROM data_table)
-activate MySQLDatabase
+- Eclipse plugin generates `.classpath` and `.project` files
+- Both Gradle and Eclipse output to `backend/build/`
+- If adding new dependencies, run `./gradlew eclipse` to regenerate configuration
 
-MySQLDatabase -->> JavaBackend: Result Set
-deactivate MySQLDatabase
+### Code Style
 
-JavaBackend -->> ReactFrontend: JSON Response
-deactivate JavaBackend
+See [STYLE.md](resources/documentation/STYLE.md) for coding standards and conventions.
+
+### Testing
+
+**Backend:**
+```bash
+cd backend
+./gradlew test
 ```
 
-### Standards & Conventions
+**Frontend:**
+```bash
+cd frontend
+npm test
+```
 
-<!--This is a link to a seperate coding conventions document / style guide-->
-[Style Guide & Conventions](STYLE.md)
+## Troubleshooting
 
+### Port Already in Use
+
+```bash
+# Kill process on port 8080 (backend)
+lsof -ti:8080 | xargs kill -9
+
+# Kill process on port 3000 (frontend)
+lsof -ti:3000 | xargs kill -9
+
+# Kill process on port 3306 (database/tunnel)
+lsof -ti:3306 | xargs kill -9
+```
+
+### Database Connection Issues
+
+```bash
+# Verify database is running
+docker ps
+
+# Check database logs
+docker compose logs -f db
+
+# Test connectivity
+nc -zv localhost 53336  # Local mode
+nc -zv localhost 3306   # VM mode
+```
+
+### SSH Tunnel Issues
+
+```bash
+# Check if tunnel is running
+lsof -i :3306
+ps aux | grep "ssh -L"
+
+# Kill existing tunnel
+pkill -f "ssh.*-L.*3306"
+
+# Create new tunnel
+ssh -f -N -L 127.0.0.1:3306:127.0.0.1:3306 <username>@cs506x01.cs.wisc.edu
+```
+
+### Backend Won't Start
+
+```bash
+# Clean and rebuild
+cd backend
+./gradlew clean build
+./gradlew bootRun
+
+# Check logs
+tail -f backend.log
+```
+
+### Frontend Build Errors
+
+```bash
+# Clear cache and reinstall
+cd frontend
+rm -rf node_modules package-lock.json
+npm install
+npm start
+```
+
+## Future Enhancements
+
+**Planned Features:**
+- Scaling for dodge heal and rest stamina gain based on player level
+- Additional enemy types with unique abilities
+- More shop item varieties
+- Achievement system
+- Leaderboards
+- Multiplayer battles
+- Quest system with side objectives
+
+## Documentation
+
+All documentation is organized in the [`docs/`](docs/) directory:
+
+### Quick Links
+
+- **[Documentation Index](docs/README.md)** - Complete documentation guide
+- **[Contributing Guide](CONTRIBUTING.md)** - How to contribute to the project
+- **[System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)** - Detailed system architecture
+- **[Database Schema](docs/architecture/ERD.md)** - Entity relationship diagram
+- **[API Documentation](docs/api/ACTION_FLOW.md)** - Game action flow and endpoints
+- **[Code Style Guide](docs/contributing/STYLE.md)** - Coding standards and conventions
+- **[VM Setup Guide](docs/setup/VM_SETUP.md)** - VM deployment instructions
+- **[Scripts Documentation](scripts/README.md)** - Utility scripts guide
+
+## Contributing
+
+We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details on:
+
+- Setting up your development environment
+- Code style and standards
+- Submitting pull requests
+- Reporting issues
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Contributors
+
+Team 01 - CS506 Fall 2025
+
+## Acknowledgments
+
+- Built with Spring Boot and React
+- Powered by AI for dynamic content generation
+- Developed as part of CS506 coursework at UW-Madison
+
+---
+
+**Ready to begin your adventure?**
+
+Start the game and choose your build wisely - the enemies get stronger with every level!

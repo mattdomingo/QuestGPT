@@ -1,7 +1,35 @@
 {
+  "name": "questgpt",
+  "version": "1.0.0",
+  "description": "QuestGPT - An AI-Powered Text-Based RPG Survival Game",
+  "private": true,
   "scripts": {
-    "lint": "eslint src --ext .js,.jsx,.ts,.tsx",
-    "lint:fix": "eslint src --ext .js,.jsx,.ts,.tsx --fix",
-    "pre-push": "npm run lint && npm test -- --watchAll=false"
-  }
+    "start": "npm run start --prefix frontend",
+    "start:backend": "cd backend && ./gradlew bootRun",
+    "start:frontend": "npm run start --prefix frontend",
+    "build": "npm run build --prefix frontend",
+    "build:backend": "cd backend && ./gradlew build",
+    "build:frontend": "npm run build --prefix frontend",
+    "test": "npm run test --prefix frontend",
+    "test:backend": "cd backend && ./gradlew test",
+    "test:frontend": "npm run test --prefix frontend",
+    "lint": "npm run lint --prefix frontend",
+    "lint:fix": "npm run lint:fix --prefix frontend",
+    "clean": "npm run clean --prefix frontend && cd backend && ./gradlew clean",
+    "install:all": "npm install --prefix frontend",
+    "dev": "./scripts/startup.sh --mode local"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/your-org/questgpt"
+  },
+  "keywords": [
+    "game",
+    "rpg",
+    "ai",
+    "text-based",
+    "survival"
+  ],
+  "author": "CS506 Team 01",
+  "license": "MIT"
 }
