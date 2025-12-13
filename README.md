@@ -275,11 +275,9 @@ cd Project_01
 
 # Make scripts executable
 chmod +x scripts/*.sh
-chmod +x *.sh
 
 # Start everything with one command
 ./scripts/startup.sh --mode local
-# Or from root: ./startup.sh --mode local
 ```
 
 **Option 2: Manual setup**
@@ -298,7 +296,6 @@ docker ps
 3. **Initialize the database (first time only)**
 ```bash
 ./scripts/init-database.sh
-# Or from root: ./init-database.sh
 ```
 
 4. **Start the backend**
@@ -447,7 +444,7 @@ docker compose down
 ```bash
 docker compose down -v  # Removes volumes (all data)
 docker compose up -d
-./init-database.sh
+./scripts/init-database.sh
 ```
 
 ### Database Utilities

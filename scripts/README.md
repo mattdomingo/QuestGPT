@@ -111,18 +111,14 @@ Deploys the application to production environment.
 
 ## Script Locations
 
-Scripts are available in two locations for convenience:
+All scripts are located in the **`scripts/`** directory. Run them from the project root:
 
-1. **`scripts/`** directory (recommended) - Organized location
-2. **Root directory** - Original locations (for backward compatibility)
-
-You can run scripts from either location:
 ```bash
-# From scripts directory
+# From project root
 ./scripts/startup.sh
-
-# From root directory
-./startup.sh
+./scripts/init-database.sh
+./scripts/check-db.sh
+# etc.
 ```
 
 ## Common Issues
@@ -177,8 +173,8 @@ DB_PASS=your_password
 ## Contributing
 
 When adding new scripts:
-1. Add them to both `scripts/` and root directory
-2. Make them executable: `chmod +x script-name.sh`
+1. Add them to the `scripts/` directory
+2. Make them executable: `chmod +x scripts/script-name.sh`
 3. Document them in this README
 4. Follow existing script patterns
 5. Add error handling and helpful messages
