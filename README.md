@@ -2,6 +2,12 @@
 
 **An AI-Powered Text-Based RPG Survival Game**
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Java](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.6-green.svg)](https://spring.io/projects/spring-boot)
+[![React](https://img.shields.io/badge/React-19.2.0-blue.svg)](https://reactjs.org/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0-blue.svg)](https://www.mysql.com/)
+
 ## Project Overview
 
 QuestGPT is an infinite survival game where players battle increasingly difficult enemies, visit AI-generated shops with unique NPCs, and progress through levels in an endless adventure. The game combines strategic combat mechanics with dynamic storytelling powered by large language models, creating a unique experience for each playthrough.
@@ -267,11 +273,13 @@ Project_01/
 git clone <repository-url>
 cd Project_01
 
-# Make the startup script executable
-chmod +x startup.sh
+# Make scripts executable
+chmod +x scripts/*.sh
+chmod +x *.sh
 
 # Start everything with one command
-./startup.sh --mode local
+./scripts/startup.sh --mode local
+# Or from root: ./startup.sh --mode local
 ```
 
 **Option 2: Manual setup**
@@ -289,7 +297,8 @@ docker ps
 
 3. **Initialize the database (first time only)**
 ```bash
-./init-database.sh
+./scripts/init-database.sh
+# Or from root: ./init-database.sh
 ```
 
 4. **Start the backend**
@@ -334,7 +343,7 @@ SPRING_PROFILES_ACTIVE=vm ./gradlew bootRun
 
 Or use the automated script:
 ```bash
-./startup.sh --host cs506x01.cs.wisc.edu --user <username>
+./scripts/startup.sh --host cs506x01.cs.wisc.edu --user <username>
 ```
 
 ## Build Commands
@@ -445,24 +454,25 @@ docker compose up -d
 
 **Initialize database schema:**
 ```bash
-./init-database.sh
+./scripts/init-database.sh
 ```
 
 **Check database connectivity:**
 ```bash
-./check-db.sh
+./scripts/check-db.sh
 ```
 
 **Clear all game data:**
 ```bash
-./clear-db.sh
+./scripts/clear-db.sh
 ```
 
 **Apply migrations:**
 ```bash
-cd database
-./apply-migrations.sh
+./scripts/apply-migrations.sh
 ```
+
+For detailed script documentation, see [scripts/README.md](scripts/README.md)
 
 ## Game Flow Diagram
 
@@ -654,21 +664,41 @@ npm start
 
 ## Documentation
 
-Additional documentation can be found in:
+All documentation is organized in the [`docs/`](docs/) directory:
 
-- [SYSTEM_ARCHITECTURE.md](resources/documentation/SYSTEM_ARCHITECTURE.md) - Detailed system architecture
-- [ERD.md](database/ERD.md) - Database entity relationship diagram
-- [STYLE.md](resources/documentation/STYLE.md) - Coding standards and style guide
-- [ACTION_FLOW.md](backend/documentation/ACTION_FLOW.md) - Game action flow documentation
-- [VM_SETUP.md](backend/documentation/VM_SETUP.md) - VM deployment guide
+### Quick Links
+
+- **[Documentation Index](docs/README.md)** - Complete documentation guide
+- **[Contributing Guide](CONTRIBUTING.md)** - How to contribute to the project
+- **[System Architecture](docs/architecture/SYSTEM_ARCHITECTURE.md)** - Detailed system architecture
+- **[Database Schema](docs/architecture/ERD.md)** - Entity relationship diagram
+- **[API Documentation](docs/api/ACTION_FLOW.md)** - Game action flow and endpoints
+- **[Code Style Guide](docs/contributing/STYLE.md)** - Coding standards and conventions
+- **[VM Setup Guide](docs/setup/VM_SETUP.md)** - VM deployment instructions
+- **[Scripts Documentation](scripts/README.md)** - Utility scripts guide
+
+## Contributing
+
+We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details on:
+
+- Setting up your development environment
+- Code style and standards
+- Submitting pull requests
+- Reporting issues
 
 ## License
 
-This project is developed as part of CS506 coursework.
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## Contributors
 
 Team 01 - CS506 Fall 2025
+
+## Acknowledgments
+
+- Built with Spring Boot and React
+- Powered by AI for dynamic content generation
+- Developed as part of CS506 coursework at UW-Madison
 
 ---
 

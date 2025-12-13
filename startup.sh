@@ -203,7 +203,10 @@ start_local_database() {
     sleep 10
     
     # Initialize database if needed
-    if [ -f "init-database.sh" ]; then
+    if [ -f "scripts/init-database.sh" ]; then
+        print_status "Initializing database schema..."
+        ./scripts/init-database.sh
+    elif [ -f "init-database.sh" ]; then
         print_status "Initializing database schema..."
         ./init-database.sh
     fi

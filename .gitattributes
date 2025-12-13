@@ -1,0 +1,48 @@
+# Set default behavior to automatically normalize line endings
+* text=auto
+
+# Java sources
+*.java text diff=java
+*.gradle text diff=java
+*.properties text
+*.xml text
+
+# JavaScript sources
+*.js text
+*.jsx text
+*.json text
+*.ts text
+*.tsx text
+
+# Shell scripts must use LF line endings
+*.sh text eol=lf
+
+# SQL scripts
+*.sql text
+
+# Documentation
+*.md text
+*.txt text
+
+# Configuration files
+*.yml text
+*.yaml text
+.gitignore text
+.gitattributes text
+
+# Binary files
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.mp3 binary
+*.wav binary
+*.pdf binary
+
+# Exclude files from export
+.gitattributes export-ignore
+.gitignore export-ignore
+.github/ export-ignore
+

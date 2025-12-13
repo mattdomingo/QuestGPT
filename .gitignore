@@ -4,7 +4,16 @@
 /out/
 backend/.gradle/
 backend/build/
+backend/bin/
 **/bin/
+
+# Compiled Java files
+*.class
+
+# JAR files (exclude gradle wrapper)
+*.jar
+!gradle-wrapper.jar
+!backend/gradle/wrapper/gradle-wrapper.jar
 
 # Spring Boot config
 backend/src/main/resources/application-*.properties
@@ -35,6 +44,7 @@ Thumbs.db
 
 ### Node / React / React Native ###
 /node_modules/
+frontend/node_modules/
 /npm-debug.log*
 /yarn-error.log
 /.pnp
@@ -44,6 +54,14 @@ web-build/
 /dist/
 /coverage/
 /.tern-port
+
+# Frontend build output
+frontend/build/
+/build/
+
+# Dependency lock files (optional - some teams commit these)
+# package-lock.json
+# yarn.lock
 
 ### Environment / Config ###
 .env
@@ -76,3 +94,24 @@ tmp/
 *.swp
 *.swo
 *.zip
+*.tar.gz
+*.rar
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Editor backups
+*~
+*.bak
+*.orig
+
+# Test output
+*.test
+*.spec.js.snap
