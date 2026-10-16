@@ -1,4 +1,16 @@
-# Getting Started with Create React App
+# QuestGPT frontend
+
+React interface for [QuestGPT](../README.md), a text-based survival RPG.
+
+## Screenshots
+
+![QuestGPT title screen](../docs/images/title-screen.png)
+
+![QuestGPT combat interface with player stats, the story log, and phase-specific tips](../docs/images/combat.png)
+
+These screenshots show the production frontend connected to the real Spring Boot API and a local MySQL database in the cloud. See the [main README](../README.md#screenshots) for the shop view and [capture details](../docs/images/README.md) for the local game data and Ollama fallback.
+
+## Development
 
 This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
 

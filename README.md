@@ -14,6 +14,22 @@ QuestGPT is an infinite survival game where players battle increasingly difficul
 
 The game only ends when the player is defeated - how long can you survive?
 
+## Screenshots
+
+The title screen opens into a command-driven adventure with character stats, a persistent story log, and tips for each phase.
+
+![QuestGPT title screen with its pixel-art logo and Play button](docs/images/title-screen.png)
+
+Combat combines directional attacks with health and stamina management.
+
+![QuestGPT combat showing Aria's health, stamina, and a battle with a level-one monster](docs/images/combat.png)
+
+After a victory, visit a merchant to spend earned coins on equipment and supplies.
+
+![QuestGPT shop showing a merchant, weapon and armor upgrades, and healing items](docs/images/shop.png)
+
+Captured from the built React frontend and Spring Boot backend running with MySQL in a cloud development environment. The character and game progress are disposable local data. Ollama was unavailable, so the merchant description uses the application's built-in fallback. See [capture details](docs/images/README.md).
+
 ## Key Features
 
 - **Three Build Types**: Choose between Heavy (high defense), Balanced (versatile), or Light (high dodge chance) playstyles
